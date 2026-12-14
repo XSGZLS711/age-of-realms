@@ -9,6 +9,7 @@ const MUTED=Color("#acbbc4")
 const SEA=Color("#82dbcd")
 const ROSE=preload("res://assets/icons/rose.svg")
 const ART=preload("res://assets/art/dawn.png")
+const PAPER=preload("res://assets/art/swatch.png")
 const MINIATURES=preload("res://assets/art/estuary.png")
 const TINTS=[Color("#b2d37c"),Color("#eda772"),Color("#ffce6c"),Color("#71cfe3"),Color("#c8a4e4")]
 const SIGNS=["food","work","gold","tech","civic"]
@@ -30,6 +31,9 @@ var flash=""
 var flash_end=0.
 var saved=false
 var manual=false
+var chapter_saved=false
+var chapter_manual=false
+var chapter_latest=false
 var audio=preload("res://ui/music.gd").new()
 var mini=Rect2()
 var curtain=0.
@@ -37,6 +41,7 @@ var layer_time=0.
 var testing=false
 
 func prepare():
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if DisplayServer.get_name()!="headless":
 		font.font_names=PackedStringArray(["PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Arial"])
@@ -185,15 +190,18 @@ func cover():
 func menu():
 	cover()
 	var x=size.x*.224
-	var y=size.y*.5-250
+	var y=size.y*.5-277
 	rose(Vector2(x,y-15),86)
 	divider(x-162,y+54,324)
 	center(x,y+119,530,tr2("万 象 纪 元","AGE OF REALMS"),80,IVORY,true)
 	center(x,y+190,455,tr2("A G E   O F   R E A L M S","万   象   纪   元"),24,GOLD,true)
-	var names=[tr2("新建游戏","New game"),tr2("继续旅程","Continue"),tr2("读取存档","Load game"),tr2("游戏设置","Settings"),tr2("退出游戏","Quit")]
+	var names=[tr2("新建游戏","New game"),tr2("河口诸城  ·  剧本","Estuary  ·  Scenario"),tr2("继续旅程","Continue"),tr2("读取存档","Load game"),tr2("游戏设置","Settings"),tr2("退出游戏","Quit")]
 	for i in names.size():
-		var enabled=i!=1 or saved
-		button(Rect2(x-151,y+250+i*61,302,48),["new","resume","load","prefs","quit"][i],names[i],["flag","arrow","book","work","close"][i],i==0,enabled,tr2("尚无自动存档","No autosave") if not enabled else "",20)
+		var enabled=i!=2 or saved or chapter_saved
+		var hint=tr2("尚无自动存档","No autosave") if not enabled else ""
+		if i==1: hint=tr2("从第 38 回合接手曦港，建立城际商路。使用独立剧本存档。","Take over Dawnhaven on turn 38 and connect a second town. Separate saves.")
+		if i==2 and chapter_latest: hint=tr2("继续河口诸城剧本","Resume Estuary")
+		button(Rect2(x-151,y+250+i*61,302,48),["new","scenario","latest","load","prefs","quit"][i],names[i],["flag","light","arrow","book","work","close"][i],i==0,enabled,hint,20)
 	button(Rect2(size.x-168,44,122,39),"lang",tr2("English","简体中文"))
 	text_at(52,size.y-50,340,"0.3.0    /    "+tr2("河口诸城","Estuary"),15,MUTED)
 	text_at(size.x-490,size.y-50,434,tr2("曦港   ·   澄湾盟","DAWNHAVEN    /    TIDE LEAGUE"),16,IVORY,2,true)

@@ -21,11 +21,11 @@ void fragment(){
 	c=mix(c,vec3(.012,.072,.145),smoothstep(.51,.94,depth));
 	c=mix(c,vec3(.027,.229,.224),lake*.79);
 	float drift=ink(p*vec2(1.5,3.2)+vec2(t*.35,t*.29));
-	float crest=ink(p*vec2(8.,39.)+vec2(drift*2.-t,t*.69+chop*3.));
-	float reflection=ink(vec2(p.x*5.,p.y*87.)+vec2(t*.36,chop*4.));
+	float crest=ink(p*vec2(7.,24.)+vec2(drift*2.-t,t*.69+chop*3.));
+	float reflection=ink(vec2(p.x*5.,p.y*47.)+vec2(t*.36,chop*4.));
 	c*=.65+.38*chop+.16*ink(p*3.)+.14*crest+.17*drift;
-	c+=vec3(.07,.18,.112)*smoothstep(.69,.86,reflection)*(.3+.7*drift);
-	c+=vec3(.79,.8,.62)*smoothstep(.84,.95,crest)*smoothstep(.52,.76,drift);
+	c+=vec3(.035,.075,.062)*smoothstep(.72,.91,reflection)*(.3+.7*drift);
+	c+=vec3(.48,.51,.39)*smoothstep(.87,.967,crest)*smoothstep(.52,.76,drift);
 	float caustic=ink(p*vec2(15.,22.)+vec2(drift*5.+t*.7,chop*5.));
 	c+=vec3(.055,.115,.05)*(1.-smoothstep(.14,.42,depth))*(1.-smoothstep(.01,.08,abs(caustic-.55)));
 	float ribbons=pow(max(0.,cos(stream*16.+TIME*3.3+chop*3.)),5.);
@@ -34,7 +34,7 @@ void fragment(){
 	c+=vec3(.18,.21,.20)*glimmer*smoothstep(.64,.90,chop)*(1.-lake);
 	float foam=1.-smoothstep(.037,.119,depth+.05*wave-.04+.04*crest);
 	float ripples=sin(depth*76.-TIME*2.3+chop*6.);
-	c+=vec3(.29,.40,.36)*(1.-.68*lake)*max(foam*(.51+.86*reflection),(1.-smoothstep(.12,.28,depth))*smoothstep(.65,.98,ripples)*band);
+	c+=vec3(.29,.40,.36)*(1.-.68*lake)*max(foam*(.48+.68*reflection),(1.-smoothstep(.12,.28,depth))*smoothstep(.65,.98,ripples)*band);
 	c+=vec3(.25,.34,.33)*smoothstep(.76,.96,chop)*(.45+.55*ink(p*.75+vec2(t*.3)));
 	if (show_grid) c=mix(c,vec3(.82,.90,.75),.4*(1.-smoothstep(.003,.025,hex_line(p))));
 	float edge=ink(p*3.8)*.44+ink(p*9.5)*.32+ink(p*39.)*.24;

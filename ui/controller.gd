@@ -6,21 +6,32 @@ var fresh_seed=false
 var progress=0.
 var autosave="user://auto.save"
 var manualsave="user://campaign.save"
+var primary_auto="user://auto.save"
+var primary_manual="user://campaign.save"
+var chapter_auto="user://estuary_auto.save"
+var chapter_slot="user://estuary.save"
+var landscape=false
 
 func _ready():
 	prepare()
 	if testing:
-		autosave="user://test_auto.save"
-		manualsave="user://test_manual.save"
+		primary_auto="user://test_auto.save"
+		primary_manual="user://test_manual.save"
+		chapter_auto="user://test_estuary_auto.save"
+		chapter_slot="user://test_estuary_manual.save"
 	update_files()
 	queue_redraw()
 
 func update_files():
-	saved=FileAccess.file_exists(autosave)
-	manual=FileAccess.file_exists(manualsave)
+	saved=FileAccess.file_exists(primary_auto)
+	manual=FileAccess.file_exists(primary_manual)
+	chapter_saved=FileAccess.file_exists(chapter_auto)
+	chapter_manual=FileAccess.file_exists(chapter_slot)
+	chapter_latest=chapter_saved and (not saved or FileAccess.get_modified_time(chapter_auto)>=FileAccess.get_modified_time(primary_auto))
 
 func _draw():
 	hits.clear()
+	if landscape and page=="play": return
 	match page:
 		"menu": menu()
 		"setup": new_world()
@@ -84,7 +95,7 @@ func save_slot(path):
 func loading_status(value):
 	progress=clampf(value,0.,1.)
 
-func begin(path=""):
+func begin(path="",chapter=false):
 	var next=Game.new()
 	if not path.is_empty():
 		if not next.restore(path):
@@ -101,9 +112,17 @@ func begin(path=""):
 	if stage!=null:
 		stage.free()
 		stage=null
-	if path=="":
+	if chapter:
+		if not await Game.Estuary.begin(next,loading_status):
+			page="menu"
+			audio.music("harbor")
+			toast(tr2("剧本生成失败","Could not assemble scenario"))
+			return
+	elif path=="":
 		next.start({"seed":int(seed_text),"width":[60,72][options[1]],"height":[40,48][options[1]],"style":options[0],"climate":options[3],"wealth":options[4],"players":options[2]+2})
 	game=next
+	autosave=chapter_auto if game.scenario else primary_auto
+	manualsave=chapter_slot if game.scenario else primary_manual
 	stage=Stage.new()
 	get_parent().add_child(stage)
 	stage.visible=false
@@ -113,6 +132,9 @@ func begin(path=""):
 	stage.visible=true
 	selected=-1
 	hover=-1
+	managing=false
+	blueprint=-1
+	landscape=false
 	tile=-1
 	page="play"
 	curtain=1.
@@ -123,6 +145,11 @@ func begin(path=""):
 				choose(c.id)
 				break
 	else: choose(1)
+	if game.scenario:
+		stage.zoom=6.1
+		stage.yaw=.37
+		stage.tilt=42.
+		stage.look(tile,true)
 	refresh_view()
 	if path=="": save_slot(autosave)
 	if game.results.size() and not game.continued: show_panel("finish")
@@ -144,7 +171,7 @@ func end_turn():
 	save_slot(autosave)
 	if game.results.size() and not game.continued:
 		show_panel("finish")
-		audio.cue("win" if game.results[0]==game.results.max() else "loss")
+		audio.cue("win" if game.won() else "loss")
 		return
 	var sound="turn"
 	for e in game.events:
@@ -255,8 +282,12 @@ func order(key):
 		"roll": seed_text=str(randi_range(1000,999999999))
 		"start":
 			if not seed_text.is_empty(): begin()
-		"resume": begin(autosave)
-		"restore": begin(manualsave)
+		"scenario": begin("",true)
+		"latest": begin(chapter_auto if chapter_latest else primary_auto)
+		"resume": begin(primary_auto)
+		"restore": begin(primary_manual)
+		"chapter_auto": begin(chapter_auto)
+		"chapter_slot": begin(chapter_slot)
 		"save":
 			if save_slot(manualsave): toast(tr2("已手动存档","Game saved"))
 		"sound": audio.toggle()
@@ -353,6 +384,15 @@ func order(key):
 			stage.look(clampi(int(rel.y*a.h),0,a.h-1)*a.w+clampi(int(rel.x*a.w),0,a.w-1))
 
 func key_input(e):
+	if e.keycode==KEY_F10 and page=="play" and overlays=="":
+		landscape=not landscape
+		hits.clear()
+		return
+	if landscape:
+		if e.keycode==KEY_ESCAPE: landscape=false
+		elif e.keycode==KEY_Q: stage.yaw-=PI/3.
+		elif e.keycode==KEY_E: stage.yaw+=PI/3.
+		return
 	if e.keycode==KEY_ESCAPE:
 		if overlays=="finish": return
 		if overlays!="": show_panel("")
@@ -392,6 +432,7 @@ func key_input(e):
 		KEY_SPACE: order("wait")
 
 func tap_map(p,move_click):
+	if landscape: return
 	var i=stage.pick(p)
 	if i<0: return
 	if managing:

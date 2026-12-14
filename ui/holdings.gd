@@ -49,7 +49,7 @@ func fmt(n):
 
 func generate_mini():
 	var a=game.a
-	var image=Image.create(a.w,a.h,false,Image.FORMAT_RGB8)
+	var image=Image.create(a.w,a.h,false,Image.FORMAT_RGBA8)
 	for i in a.n:
 		var b=a.biome[i]
 		var color=Color(stage.land.PALETTE[b])
@@ -61,7 +61,7 @@ func generate_mini():
 		if not game.visible[0][i]: color=color.darkened(.33)
 		if not game.seen[0][i]:
 			var age=sin(float(i%a.w)*.47)*.037+sin(float(i/a.w)*.38)*.035+sin(float(i)*1.347)*.032
-			color=Color("#b29a69")*(1.+age)
+			color=Color("#80684d",.23+age)
 		image.set_pixel(i%a.w,i/a.w,color)
 	map_image=ImageTexture.create_from_image(image)
 
@@ -119,9 +119,9 @@ func borders():
 		if not viewport.has_point(stage.cam.unproject_position(edge[1][0])): continue
 		for v in edge[1]: pts.append(stage.cam.unproject_position(v))
 		var opacity=1. if edge[2] else .55
-		draw_polyline(pts,Color("#0b2029",.48*opacity),6.5,true)
-		draw_polyline(pts,Color(CRESTS[edge[0]],opacity),5.,true)
-		draw_polyline(pts,Color(BORDERS[edge[0]],opacity),2.,true)
+		draw_polyline(pts,Color("#0b2029",.48*opacity),4.9,true)
+		draw_polyline(pts,Color(CRESTS[edge[0]],.87*opacity),3.75,true)
+		draw_polyline(pts,Color(BORDERS[edge[0]],opacity),1.55,true)
 
 func land_symbols():
 	if blueprint>=7:

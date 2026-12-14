@@ -40,7 +40,7 @@ func on_map():
 	for c in game.cities.values():
 		if game.memory[0].pop[c.p]<1: continue
 		var live=game.visible[0][c.p]
-		var pos=camera.unproject_position(stage.land.anchor(c.p)+Vector3.UP*1.03)
+		var pos=camera.unproject_position(stage.land.anchor(c.p)+Vector3.UP*1.17)
 		var w=158 if lang else 125
 		var r=Rect2(pos.x-w*.5,pos.y-33,w,34)
 		if not Rect2(Vector2.ZERO,size).intersects(r): continue
@@ -78,6 +78,8 @@ func on_map():
 func minimap():
 	mini=Rect2(33,size.y-164,231,132)
 	plane(mini.grow(10),NAVY,LINE,true)
+	var dim=PAPER.get_size()*.5
+	draw_texture_rect_region(PAPER,mini,Rect2(dim+Vector2(6,6),dim-Vector2(12,12)),Color("#c2b7ad"))
 	draw_texture_rect(map_image,mini,false)
 	for j in range(1,8):
 		var pos=mini.position+Vector2(mini.size.x*j/8.,0)
@@ -113,14 +115,14 @@ func banner():
 	var titles=[["净粮食","Net food"],["生产力","Production"],["金币","Gold"],["科技","Science"],["文化","Culture"]]
 	var amounts=["","",str(s.gold),str(s.science),str(s.culture)]
 	for i in 5:
-		var x=223+i*134
+		var x=[221,338,455,619,769][i]
 		crest(Vector2(x,31),20,SIGNS[i],TINTS[i])
-		text_at(x+26,31,104,(amounts[i]+"  "+fmt(inc[i])).strip_edges(),20,IVORY)
-		hit(Rect2(x-18,4,127,52),"info",titles[i][lang]+"  "+fmt(inc[i])+tr2(" / 回合"," per turn"))
+		text_at(x+26,31,([83,83,128,112,106][i]-11),(amounts[i]+"  "+fmt(inc[i])).strip_edges(),20,IVORY)
+		hit(Rect2(x-18,4,115,52),"info",titles[i][lang]+"  "+fmt(inc[i])+tr2(" / 回合"," per turn"))
 	var year=4000-40*(game.turn-1)
 	text_at(size.x-550,31,278,tr2("远古时代   ·   ","Ancient   ·   ")+(tr2("公元前 ","") if year>0 else tr2("公元 ",""))+str(abs(year))+(tr2(" 年"," BCE") if year>0 else tr2(" 年"," CE")),18,GOLD,2)
 	for i in 4:
-		button(Rect2(size.x-242+i*56,10,46,42),["journal","score","save","prefs"][i],"",["book","trophy","save","work"][i],false,true,[["大事记","Chronicle"],["文明积分","Standings"],["手动存档  F5","Save  F5"],["游戏设置  Esc","Settings  Esc"]][i][lang])
+		button(Rect2(size.x-242+i*56,10,46,42),["journal","score","save","prefs"][i],"",["book","trophy","save","work"][i],false,true,[["大事记","Chronicle"],["胜利进度","Victory"],["手动存档  F5","Save  F5"],["游戏设置  Esc","Settings  Esc"]][i][lang])
 	for i in 2:
 		var y=84+76*i
 		var value=[s.science,s.culture][i]
@@ -241,11 +243,28 @@ func hud():
 		return
 	details()
 	if managing: estate_panel()
-	for j in (0 if managing else mini(3,game.events.size())):
+	var reports=[]
+	for event in game.events:
+		if managing or game.turn-event[0]>3 or reports.size()>=3: break
+		var description=message(event)
+		if description not in reports: reports.append(description)
+	if game.scenario and not managing and not game.continued:
+		var current=Game.Estuary.progress(game)
+		var r=Rect2(size.x-273,86,251,160)
+		plane(r,TEAL if r.has_point(mouse) else NAVY,GOLD,true)
+		crest(r.position+Vector2(31,30),17,"light",GOLD)
+		text_at(r.position.x+61,116,158,tr2("河口诸城","Estuary"),21,GOLD,0,true)
+		for n in 3:
+			var need=Game.Estuary.TARGETS[n]
+			text_at(r.position.x+19,154+32*n,153,Game.Estuary.GOALS[n][lang],16,IVORY)
+			text_at(r.position.x+172,154+32*n,60,"%d / %d"%[current[n],need],16,SEA if current[n]>=need else GOLD,2)
+		hit(r,"score",tr2("第 60 回合末结算。点击查看通关条件。","Judged at the end of turn 60. Click for details."))
+		reports.clear()
+	for j in reports.size():
 		var r=Rect2(size.x-264,85+j*53,242,43)
 		plane(r,TEAL if r.has_point(mouse) else SHADE,Color("#84693f"))
 		icon("book",r.position+Vector2(24,21),20)
-		text_at(r.position.x+48,r.position.y+21,179,message(game.events[j]),16)
+		text_at(r.position.x+48,r.position.y+21,179,reports[j],16)
 		hit(r,"journal",tr2("查看大事记","Open chronicle"))
 	var x=size.x-258
 	var y=size.y-103

@@ -122,20 +122,21 @@ func town(c):
 	var kit=Model.new()
 	var center=terrain.anchor(c.p)
 	var roof=[Color("#bc4821"),Color("#39596b"),Color("#634831"),Color("#c5772d")][c.owner]
-	clear_site(c.p,center,.89)
+	clear_site(c.p,center,.955)
 	kit.rng.seed=c.id*472
 	kit.palace(c.pop,PAINT[c.owner])
-	var count=7+mini(17,c.pop*2+c.built.size())
+	if c.pop>4: kit.scale_local(1.21)
+	var count=4+mini(20,c.pop*2+c.built.size())
 	var placed=[]
 	for i in 46:
 		if placed.size()>=count: break
 		var angle=i*2.39996+c.owner*.54
 		var d=Vector2.from_angle(angle)*(.423+.068*sqrt(i))
 		var p=Vector2(center.x,center.z)+d
-		if p.distance_to(game.a.pos[c.p])>.87 or terrain.height(p)<.047: continue
+		if p.distance_to(game.a.pos[c.p])>.94 or terrain.height(p)<.047: continue
 		if placed.any(func(x):return x.distance_to(p)<.207): continue
 		var at=terrain.point(p)-center
-		var scale=.71+.187*sin(i*21.3)
+		var scale=.68+.156*sin(i*21.3)
 		var tower=placed.size() in [2,8] and c.pop>2
 		kit.villa(at,scale,roof.lightened(.11*sin(i)),PI*.5-angle,tower)
 		if i%3==1: kit.cypress(at+kit.radial(angle+.6)*.126,.64+.18*sin(i))
@@ -199,7 +200,7 @@ func raise_ward(p,kind,owner):
 	var origin=terrain.anchor(p)
 	var kit=Model.new()
 	kit.rng.seed=p*32+41
-	if kind>0: clear_site(p,origin,.693)
+	if kind>0: clear_site(p,origin,.848)
 	var root=Node3D.new()
 	add_child(root)
 	root.position=origin
@@ -252,6 +253,26 @@ func raise_ward(p,kind,owner):
 			var loc=terrain.point(Vector2(origin.x+r.x,origin.z+r.z))
 			if loc.y>.02: kit.cypress(loc-origin,.58+.25*sin(j))
 	mount(root,kit,Vector3.ZERO)
+	if kind>0 and kind!=9:
+		var a=game.a
+		var town=game.cities[game.memory[0].town[p]]
+		var v=a.pos[p]
+		var u=a.pos[town.p]
+		var d=(u-v).normalized()
+		var lane=Model.new()
+		var previous=[]
+		for i in 19:
+			var mid=v.lerp(u,i/18.)+d.orthogonal()*.07*sin(i*PI/9)
+			var row=[]
+			for j in [-1.,1.]:
+				var q=mid+d.orthogonal()*.063*j
+				row.append(terrain.point(q,.023))
+			if previous.size() and terrain.height(mid)>.049:
+				lane.top(previous[0],previous[1],row[1],row[0],Color("#d0ac73").darkened(.03*(i%3)))
+				for k in 2: lane.beam(previous[k],row[k],.009,kit.SLATE,4)
+			previous=row
+			clear_site(p,terrain.point(mid),.168)
+		if lane.verts.size(): mount(root,lane,-origin)
 	return root
 
 func districts():

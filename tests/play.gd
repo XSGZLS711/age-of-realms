@@ -12,7 +12,7 @@ func frame(name):
 		DirAccess.make_dir_recursive_absolute(root)
 		var error=image.save_png(root+name+".png")
 		assert(error==OK)
-		if name in ["Town","Territory","Sail","Voyage","Menu","Council","District","Capital","Explore","City","Port","Build","Plan","Atlas","Estuary","Quays","Orrery","Scenic"]:
+		if name in ["Town","Territory","Sail","Voyage","Menu","Council","District","Capital","Explore","City","Port","Build","Plan","Atlas","Estuary","Quays","Orrery","Scenic","Compact","Harbor","Oath","Valley"]:
 			assert(image.save_jpg(root+name+".jpg",.91)==OK)
 		print(name," capture ",error," fps ",Engine.get_frames_per_second())
 	print(name," page ",view.page," layer ",view.overlays," hits ",view.hits.size())
@@ -214,6 +214,23 @@ func run(hud):
 		view.stage.tilt=42.
 		view.stage.look(862,true)
 		await frame("Town")
+		var hide=InputEventKey.new()
+		hide.keycode=KEY_F10
+		hide.pressed=true
+		view._input(hide)
+		view.stage.zoom=5.35
+		view.stage.yaw=.38
+		view.stage.tilt=39.
+		view.stage.look(862,true)
+		view.stage.pan(Vector2(.88,0.))
+		await frame("Scenic")
+		view.stage.yaw=-.41
+		view.stage.zoom=5.56
+		view.stage.tilt=43.
+		view.stage.look(862,true)
+		view.stage.pan(Vector2(.7,-.05))
+		await frame("Valley")
+		view._input(hide)
 		view.stage.zoom=4.42
 		view.stage.yaw=-.24
 		view.stage.tilt=36.
@@ -236,4 +253,28 @@ func run(hud):
 		await frame("Estuary")
 		click("close")
 	print("PASS five built districts, queue reorder, campaign UI, property, road, labor, right-click sailing, halt & resume, queue, restore, score & turn ",view.game.turn)
+	var regular=FileAccess.get_sha256(view.primary_auto)
+	view.order("leave")
+	await get_tree().process_frame
+	click("scenario")
+	await ready_world()
+	assert(view.game.scenario and view.game.turn==38 and view.autosave==view.chapter_auto)
+	assert(FileAccess.get_sha256(view.primary_auto)==regular)
+	await frame("Harbor")
+	click("score")
+	await frame("Compact")
+	click("close")
+	view.order("save")
+	var snapshot=view.game.snapshot().duplicate(true)
+	view.order("turn")
+	view.order("chapter_slot")
+	await ready_world()
+	assert(view.game.snapshot()==snapshot)
+	for i in 23:
+		view.order("turn")
+		await get_tree().process_frame
+	assert(view.overlays=="finish" and not view.game.won())
+	await frame("Oath")
+	assert(FileAccess.get_sha256(view.primary_auto)==regular)
+	print("PASS chapter menu, goals, isolated saves, restore and separate final outcome")
 	get_tree().quit()

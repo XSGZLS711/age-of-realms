@@ -21,6 +21,7 @@ func mat(s:Shader):
 	m.shader=s
 	m.set_shader_parameter("dimensions",Vector2(a.w,a.h))
 	m.set_shader_parameter("vision",texture)
+	m.set_shader_parameter("pigments",preload("res://assets/art/swatch.png"))
 	mats.append(m)
 	return m
 

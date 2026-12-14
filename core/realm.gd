@@ -3,6 +3,7 @@ const Atlas=preload("res://core/atlas.gd")
 const March=preload("res://core/march.gd")
 const Province=preload("res://core/province.gd")
 const Districts=preload("res://core/districts.gd")
+const Estuary=preload("res://core/estuary.gd")
 const RULES=3
 const LIMIT=60
 const COST=[18,24,28,32,14,38,36,32,44,36,40,38]
@@ -22,6 +23,8 @@ var states=[]
 var events=[]
 var results=[]
 var continued=false
+var scenario=false
+var handover_result=[]
 var visible=[]
 var seen=[]
 var memory=[]
@@ -377,6 +380,7 @@ func advance():
 		u.wait=false
 	refresh()
 	if turn==LIMIT:
+		if scenario: handover_result=Estuary.progress(self)
 		for side in states.size(): results.append(points(side))
 	turn+=1
 	last_runs.clear()
@@ -393,8 +397,13 @@ func resume_orders():
 			note("arrive",u.k,u.p)
 
 
+func won():
+	if results.is_empty(): return false
+	if scenario: return Estuary.fulfilled(handover_result)
+	return results[0]==results.max()
+
 func snapshot():
-	return {"version":RULES,"memory":memory,"roads":roads,"map":a.config,"turn":turn,"next":next_id,"states":states,"units":units,"cities":cities,"seen":seen,"events":events,"results":results,"continued":continued}
+	return {"version":RULES,"scenario":scenario,"handover_result":handover_result,"memory":memory,"roads":roads,"map":a.config,"turn":turn,"next":next_id,"states":states,"units":units,"cities":cities,"seen":seen,"events":events,"results":results,"continued":continued}
 
 func save_game(file:String)->bool:
 	var f=FileAccess.open(file+".tmp",FileAccess.WRITE)
@@ -436,6 +445,8 @@ func restore(file:String)->bool:
 	seen=s.seen
 	results=s.results
 	continued=s.continued
+	scenario=s.get("scenario",false)
+	handover_result=s.get("handover_result",[])
 	if s.version<3:
 		for c in cities.values(): c.areas={}
 	if s.version==1:

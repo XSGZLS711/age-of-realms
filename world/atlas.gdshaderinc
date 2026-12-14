@@ -1,5 +1,12 @@
 uniform sampler2D vision : filter_linear,repeat_disable;
 uniform vec2 dimensions;
+uniform sampler2D pigments : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+// A mirrored swatch avoids hard repetition at texture boundaries. Different biomes
+// share world UVs so that a tile boundary never introduces an albedo seam.
+vec3 paint_at(vec2 p,vec2 panel) {
+	vec2 uv=abs(fract(p*.5)*2.-1.);
+	return textureGrad(pigments,panel*.5+.008+uv*.484,dFdx(p)*.484,dFdy(p)*.484).rgb;
+}
 varying vec3 wp;
 float hash21(vec2 p) {
 	vec3 p3=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));
@@ -43,7 +50,8 @@ vec3 chart(vec2 p) {
 	rose+=1.-smoothstep(.002,.012,abs(sin(a*8.)*r));
 	rose+=1.-smoothstep(.0,.02,r-.16-pow(abs(cos(a*4.)),14.)*.68);
 	vec3 paper=mix(vec3(.42,.294,.159),vec3(.84,.686,.418),t+.065*grain);
-	return paper*(1.-.1*grid-.22*lines-.14*rose);
+	vec3 print_color=paint_at(p*vec2(.071,.083),vec2(1.));
+	return mix(paper,print_color*vec3(.97,1.23,1.58),.6)*(1.-.13*grid-.15*lines-.045*rose);
 }
 vec3 tint(vec3 raw,vec2 seen) {
 	vec3 past=mix(vec3(dot(raw,vec3(.28,.57,.15))),raw,.46)*vec3(.56,.64,.77);

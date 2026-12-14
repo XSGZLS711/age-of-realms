@@ -21,13 +21,19 @@ void fragment(){
 		float leaf=ink(q*vec2(53.,74.)+n.xz*.81);
 		float warmth=ink(wp.xz*1.43);
 		color*=.66+.24*brush+.065*abs(n.y)+.24*smoothstep(.02,.5,height_local);
-		color*=mix(vec3(.81,.98,1.06),vec3(1.29,1.09,.76),warmth);
-		color+=vec3(.14,.116,.043)*smoothstep(.57,.81,leaf)*smoothstep(.12,.54,height_local);
+		color*=mix(vec3(.81,.98,1.06),vec3(1.19,1.023,.85),warmth);
+		color+=vec3(.101,.086,.037)*smoothstep(.53,.81,leaf)*smoothstep(.12,.54,height_local);
 		color*=.84+.26*smoothstep(.23,.57,leaf);
 	} else {
 		float stone=ink(q*98.);
 		float joint=smoothstep(.42,.49,abs(fract(wp.y*26.+.095*stone)-.5));
-		color*=.91+.15*stone-.048*joint;
+		color*=.88+.18*stone-.078*joint;
+		float mineral=1.-smoothstep(.078,.22,abs(color.r-color.g)+abs(color.g-color.b));
+		vec3 granite=paint_at(q*1.4,vec2(1.,0.));
+		color*=mix(vec3(1.),sqrt(granite)*1.79+.15,mineral*.72);
+		float shingle=abs(fract(wp.x*43.+wp.y*32.+wp.z*16.)-.5);
+		float fired=smoothstep(.16,.38,color.r-color.g);
+		color*=1.-fired*.105*smoothstep(.38,.49,shingle);
 	}
 	ALBEDO=tint(pow(color,vec3(2.08))*(.9+.2*brush),f);
 	ROUGHNESS=.94;

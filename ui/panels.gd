@@ -38,6 +38,9 @@ func study():
 	center(p.x+364,p.y+442,702,tr2("各城积累科技与文化，达到门槛后自动获得全境加成。","Cities contribute to both tracks. Each milestone automatically benefits all cities."),17,GOLD)
 
 func scoreboard():
+	if game.scenario:
+		charter_progress()
+		return
 	var final=overlays=="finish"
 	var text=tr2("文明积分","Standings")
 	if final:
@@ -70,17 +73,20 @@ func panel():
 		"score","finish": scoreboard()
 		"study": study()
 		"load":
-			var p=dialog(tr2("读取存档","Load game"),508,343)
+			var p=dialog(tr2("读取存档","Load game"),508,475)
 			button(Rect2(p.x,p.y+13,428,54),"resume",tr2("最近的自动存档","Last autosave"),"load",false,saved)
 			button(Rect2(p.x,p.y+89,428,54),"restore",tr2("手动存档","Manual save"),"save",false,manual)
-			center(p.x+214,p.y+179,430,tr2("读取后将替换当前进度","Loading replaces the current session"),16,MUTED)
+			button(Rect2(p.x,p.y+165,428,54),"chapter_auto",tr2("河口诸城  ·  自动存档","Estuary  ·  Autosave"),"light",false,chapter_saved)
+			button(Rect2(p.x,p.y+241,428,54),"chapter_slot",tr2("河口诸城  ·  手动存档","Estuary  ·  Manual save"),"save",false,chapter_manual)
+			center(p.x+214,p.y+324,430,tr2("读取后将替换当前进度","Loading replaces the current session"),16,MUTED)
 		"help":
-			var p=dialog(tr2("航行手册","Field guide"),785,639)
+			var p=dialog(tr2("航行手册","Field guide"),785,695)
 			var lines=[["选择开拓者，按 B 建城。每座城市默认先建粮仓。","Select a settler and press B to found a city. A granary is queued first."],["右键已探索地块跨回合行军，数字标出各回合终点，X 取消。","Right-click a charted tile to travel. Numbers mark turn ends. X cancels."],["用探索队开图。人口达到 2 后可生产开拓者，城间至少相隔 4 格。","Explore with scouts. At 2 population, train settlers. Allow 4 tiles between towns."],["浅海自动登船，上下船消耗 2 移动力。测绘完成后可横渡远洋。","Board or land for 2 movement. Cartography unlocks the open ocean."],["WASD 或拖拽平移，滚轮缩放，Q / E 旋转，R / F 改变角度。","WASD or drag to pan, scroll to zoom. Q / E rotates, R / F tilts."],["Tab 切换队伍，H 回首都，G 切网格，V 显示资源，Enter 结束回合。","Tab cycles parties, H goes home, G toggles grid, V shows resources, Enter ends turn."],["F5 保存，F9 打开读档界面，Esc 打开设置或关闭面板。","F5 saves, F9 loads, Esc opens settings or closes a panel."],["按 L 管理辖地和修路。第 60 回合结算积分后可继续探索。","L manages workers and roads. Scores settle on turn 60. Free play follows."]]
+			lines.append(["C 进入市政厅选址与排序。F10 进入或退出观景模式。","C opens the council for planning and queues. F10 toggles scenic mode."])
 			for i in lines.size():
 				jewel(p.x+8,p.y+24+i*51,4)
 				text_at(p.x+28,p.y+24+i*51,674,lines[i][lang],18)
-			button(Rect2(p.x+202,p.y+430,300,47),"prefs",tr2("返回设置","Settings"))
+			button(Rect2(p.x+202,p.y+485,300,47),"prefs",tr2("返回设置","Settings"))
 		"journal":
 			var p=dialog(tr2("大事记","Chronicle"),610,640)
 			if not game.events.size(): center(p.x+265,p.y+141,480,tr2("首座城市正等待奠基。","Your first city awaits."),21,MUTED)
@@ -111,3 +117,26 @@ func tooltip():
 	p.x=minf(p.x,size.x-w-10.)
 	plane(Rect2(p,Vector2(w,height)),SHADE,LINE)
 	for j in lines.size(): text_at(p.x+15,p.y+23+27*j,w-30,lines[j],16,IVORY if j else GOLD)
+
+func charter_progress():
+	var final=overlays=="finish"
+	var title=tr2("河口诸城   ·   通商协定","Estuary   ·   The Compact")
+	if final: title=tr2("协定达成   ·   河口繁荣","Compact fulfilled") if game.won() else tr2("协定未能达成","Compact unmet")
+	var p=dialog(title,822,606,not final)
+	var progress=game.handover_result if game.results.size() else Game.Estuary.progress(game)
+	vignette(3,Rect2(p.x,p.y+2,256,296))
+	text_at(p.x+285,p.y+21,444,tr2("在第 60 回合末同时达成以下目标","Meet all three goals at the end of turn 60"),21,GOLD,0,true)
+	for i in 3:
+		var y=p.y+78+i*85
+		var goal=Game.Estuary.TARGETS[i]
+		var tone=SEA if progress[i]>=goal else GOLD
+		crest(Vector2(p.x+308,y+11),19,["route","labor","town"][i],tone)
+		text_at(p.x+344,y,248,Game.Estuary.GOALS[i][lang],19)
+		text_at(p.x+633,y,101,"%d   /   %d"%[progress[i],goal],19,tone,2)
+		bar(p.x+345,y+23,387,float(progress[i])/goal,tone)
+	text_at(p.x,p.y+337,741,tr2("用开拓者在四格外建城。按 L 从城心铺路，连通两座城市。","Found a town at least four steps away. Press L to lay a road from one center to the other."),17,IVORY)
+	text_at(p.x,p.y+369,741,tr2("在新城按 C 建造两个区域，利用国库加速生产。剧本按协定目标结算。","Press C to build two districts in the new town. Spend gold to finish early. The compact decides victory."),17,MUTED)
+	if final:
+		button(Rect2(p.x,p.y+405,300,48),"leave",tr2("返回主菜单","Main menu"))
+		button(Rect2(p.x+320,p.y+405,420,48),"continue",tr2("继续自由游玩","Keep playing"),"arrow",true)
+	else: button(Rect2(p.x+213,p.y+405,312,48),"close",tr2("返回地图","Return to map"),"arrow",true)
