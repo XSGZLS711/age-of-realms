@@ -30,6 +30,7 @@ static func border(g,c,p):
 	return false
 
 static func annex(g,side,id,p):
+	if g.frozen(): return false
 	var c=g.cities.get(id,{})
 	if c.is_empty() or c.owner!=side or not border(g,c,p) or g.states[side].gold<ANNEX: return false
 	g.states[side].gold-=ANNEX
@@ -38,6 +39,7 @@ static func annex(g,side,id,p):
 	return true
 
 static func assign(g,side,id,p):
+	if g.frozen(): return false
 	var c=g.cities.get(id,{})
 	if c.is_empty() or c.owner!=side or not c.plots.has(p) or p in c.areas.values(): return false
 	if c.locks.has(p): c.locks.erase(p)
@@ -78,6 +80,7 @@ static func can_pave(g,c,p):
 	return false
 
 static func pave(g,side,id,p):
+	if g.frozen(): return false
 	var c=g.cities.get(id,{})
 	if c.is_empty() or c.owner!=side or not can_pave(g,c,p) or g.states[side].gold<PAVE: return false
 	g.states[side].gold-=PAVE

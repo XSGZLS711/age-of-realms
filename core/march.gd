@@ -7,6 +7,7 @@ static func arrival(elapsed:int,cost:int,cap:int)->int:
 
 static func step(g,side:int,p:int,q:int,live=false)->int:
 	var a=g.a
+	if g.saga and g.Congress.closed(g,side,q,live): return 0
 	var b=a.biome[q]
 	if b==a.PEAK or (b==a.SEA and g.states[side].science<g.NEED[0]): return 0
 	if (a.biome[p]<=a.REEF)!=(b<=a.REEF): return 4
@@ -26,7 +27,7 @@ static func search(g,u,destination=-1):
 	for other in g.units.values():
 		if g.visible[side][other.p]: occupied[other.p]=true
 	for c in g.cities.values():
-		if c.owner!=side and g.memory[side].pop[c.p]>0: occupied[c.p]=true
+		if g.memory[side].flag[c.p]!=side+1 and g.memory[side].pop[c.p]>0: occupied[c.p]=true
 	var clock={u.p:start}
 	var prev={}
 	var buckets={start:[u.p]}

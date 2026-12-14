@@ -59,7 +59,7 @@ static func morale(g,c):
 
 static func advise(g,side):
 	var s=g.states[side]
-	var preferred=[[0,1],[1,1],[2,2],[0,0]][side]
+	var preferred=g.Lineages.POLICY[s.people]
 	for track in 2:
 		var pick=preferred[track]
 		var level=g.level(s.science if not track else s.culture)

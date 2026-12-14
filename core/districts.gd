@@ -65,7 +65,9 @@ static func output(g,c,k,p):
 
 static func mood(g,c):
 	var luxury=g.workforce(c).any(func(p):return g.a.goods[p]==3)
-	return clampi(74+g.Mandates.morale(g,c)-c.pop*4+8*int(luxury)+5*int(g.linked.has(c.id))+18*int(c.built.has(STAGE))-12*int(c.built.has(KILN)),0,100)
+	var s=g.states[c.owner]
+	var extra=s.perks.get("spirit",0)+int(s.cargo[1]>0)*5 if g.saga else 0
+	return clampi(74+extra+g.Mandates.morale(g,c)-c.pop*4+8*int(luxury)+5*int(g.linked.has(c.id))+18*int(c.built.has(STAGE))-12*int(c.built.has(KILN)),0,100)
 
 static func ledger(g,c):
 	var s=g.states[c.owner]
@@ -79,7 +81,7 @@ static func ledger(g,c):
 		[home.x,home.y,home.z,1,1],
 		[labor.x,labor.y,labor.z,c.pop,0],
 		[2*int(b.has(0)),3*int(b.has(1)),4*int(b.has(2)),4*int(b.has(3)),3*int(b.has(6))],
-		[int(c.owner==3),int(tech>=3)+int(c.owner==1)+int(civ>=4),int(c.owner==0)+int(civ>=2)+int(civ>=3)+int(tech>=5),int(civ>=5),int(c.owner==2)+int(civ>=1)],
+		[int(not g.saga and c.owner==3),int(tech>=3)+int(not g.saga and c.owner==1)+int(civ>=4),int(not g.saga and c.owner==0)+int(civ>=2)+int(civ>=3)+int(tech>=5),int(civ>=5),int(not g.saga and c.owner==2)+int(civ>=1)],
 		[0,1,2,0,0] if g.linked.has(c.id) else [0,0,0,0,0],
 		[0,0,0,0,0],[0,0,0,0,0]]
 	var laws=g.Mandates.effects(g,c)
@@ -88,12 +90,16 @@ static func ledger(g,c):
 		if k not in c.built: continue
 		var v=output(g,c,k,c.areas[k])
 		for i in 5: table[5][i]+=v[i]
+	if g.saga: g.Crown.bonuses(g,c,table)
 	var joy=mood(g,c)
 	if joy<45: table[6]=[-2,-2,0,0,0]
 	elif joy>=82: table[6]=[0,1,0,0,1]
 	var total=[0,0,0,0,0]
 	for row in table:
 		for i in 5: total[i]+=row[i]
+	if total[3]<0:
+		table[6][3]-=total[3]
+		total[3]=0
 	if total[1]<1:
 		table[6][1]+=1-total[1]
 		total[1]=1
@@ -129,7 +135,7 @@ static func invest(g,c):
 			var v=preview(g,c,k,p)
 			var d=v.delta
 			var merit=d[0]*0.6+d[1]*1.3+d[2]*0.5+d[3]*0.8+d[4]
-			if (c.owner==1 and k==KILN) or (c.owner==2 and k==STAGE) or (c.owner==3 and k==ESTATE): merit+=2.0
+			if k==[PORT,KILN,STAGE,ESTATE,SKY,PORT,ESTATE,STAGE][g.states[c.owner].people]: merit+=2.0
 			if v.joy<45: merit-=3.0
 			if k==ESTATE and c.pop>=g.housing(c)-1: merit+=3.0
 			if merit>value:
