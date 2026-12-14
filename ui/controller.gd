@@ -59,6 +59,7 @@ func choose(id,travel=true):
 	var ob=game.units.get(id,game.cities.get(id,{}))
 	if ob.is_empty() or ob.owner!=0: return
 	managing=false
+	blueprint=-1
 	preview_target=-1
 	selected=id
 	tile=ob.p
@@ -176,10 +177,51 @@ func go(i):
 	refresh_view()
 	moving=false
 
+func locate(k):
+	var c=game.cities[selected]
+	candidates.clear()
+	var best=-999
+	for pos in Districts.sites(game,c,k):
+		var delta=Districts.preview(game,c,k,pos)
+		candidates[pos]=delta
+		var score=delta.delta[Districts.AXIS[k-7]]*12
+		for v in delta.delta: score+=v
+		if score>best:
+			best=score
+			parcel=pos
+	if candidates.is_empty(): return
+	blueprint=k
+	managing=true
+	stage.look(c.p)
+	stage.zoom=9.3
+	stage.pan(Vector2(1.58,0.))
+	show_panel("")
+
+func stop_planning():
+	blueprint=-1
+	managing=false
+	candidates.clear()
+	if game.cities.has(selected): stage.look(game.cities[selected].p)
+
 func order(key):
 	if moving or page=="loading": return
 	last_motion=time
 	if key!="seed": editing=false
+	if key.begins_with("district"):
+		locate(int(key.substr(8)))
+		return
+	if key in ["reserve","abort"]:
+		if key=="reserve":
+			if not game.plan_area(0,selected,blueprint,parcel): return
+			audio.cue("city")
+			refresh_view()
+		stop_planning()
+		show_panel("production")
+		return
+	if key.begins_with("up") or key.begins_with("down"):
+		game.reorder(0,selected,int(key.right(1)),-1 if key.begins_with("up") else 1)
+		return
+	if blueprint>=7 and key in ["turn","land","production","home","next","pending"]: stop_planning()
 	if key.begins_with("plot") and managing:
 		parcel=int(key.substr(4))
 		return
@@ -314,6 +356,7 @@ func key_input(e):
 	if e.keycode==KEY_ESCAPE:
 		if overlays=="finish": return
 		if overlays!="": show_panel("")
+		elif blueprint>=7 and page=="play": order("abort")
 		elif managing and page=="play": managing=false
 		elif editing: editing=false
 		elif page=="setup": order("back")
@@ -335,6 +378,8 @@ func key_input(e):
 		KEY_ENTER,KEY_KP_ENTER: order("turn")
 		KEY_TAB: order("next")
 		KEY_L: order("land")
+		KEY_C:
+			if game.cities.has(selected): order("production")
 		KEY_B: order("found")
 		KEY_X: order("halt")
 		KEY_G: order("grid")
@@ -368,6 +413,11 @@ func tap_map(p,move_click):
 			return
 	if trails.has(i) and i!=tile:
 		go(i)
+		return
+	var owned=game.memory[0].town[i]
+	if owned and game.cities[owned].owner==0 and game.memory[0].area[i]:
+		choose(owned)
+		order("production")
 		return
 	trails.clear()
 	tile=i

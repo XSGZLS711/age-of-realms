@@ -33,13 +33,14 @@ func on_map():
 		if hover>=0 and overlays=="":
 			marque(hover,IVORY,1.7)
 		if game.units.has(selected): route_marks(game.units[selected])
-		if selected>=0: marque(tile,Color("#ffe38b"),3.2,.92)
+		if game.units.has(selected): marque(tile,Color("#ffe38b"),2.6,.89)
+		elif game.cities.has(selected): pass
 		elif tile>=0: marque(tile,GOLD)
 	if managing: return
 	for c in game.cities.values():
 		if game.memory[0].pop[c.p]<1: continue
 		var live=game.visible[0][c.p]
-		var pos=camera.unproject_position(stage.land.anchor(c.p)+Vector3.UP*.81)
+		var pos=camera.unproject_position(stage.land.anchor(c.p)+Vector3.UP*1.03)
 		var w=158 if lang else 125
 		var r=Rect2(pos.x-w*.5,pos.y-33,w,34)
 		if not Rect2(Vector2.ZERO,size).intersects(r): continue
@@ -78,6 +79,12 @@ func minimap():
 	mini=Rect2(33,size.y-164,231,132)
 	plane(mini.grow(10),NAVY,LINE,true)
 	draw_texture_rect(map_image,mini,false)
+	for j in range(1,8):
+		var pos=mini.position+Vector2(mini.size.x*j/8.,0)
+		draw_line(pos,pos+Vector2(0,mini.size.y),Color("#37241144"),.86,true)
+	for j in range(1,5): rule(mini.position.x,mini.position.y+j*mini.size.y/5.,mini.size.x,Color("#37241142"))
+	draw_rect(mini,Color("#604729"),false,1.5)
+	rose(mini.position+mini.size-Vector2(21,21),35)
 	var a=game.a
 	for c in game.cities.values()+game.units.values():
 		if not game.visible[0][c.p] and not (c.has("pop") and game.memory[0].pop[c.p]): continue
@@ -96,7 +103,9 @@ func minimap():
 	button(Rect2(136,mini.position.y-62,48,40),"rotate","","load",false,true,tr2("旋转镜头  Q / E","Rotate  Q / E"))
 
 func banner():
-	draw_rect(Rect2(0,0,size.x,63),NAVY)
+	draw_rect(Rect2(0,0,size.x,63),Color("#102739"))
+	relief(Rect2(0,0,size.x,62),Color("#07101eda"))
+	rule(0,59,size.x,Color("#82653a"))
 	rule(0,62,size.x,GOLD)
 	rose(Vector2(39,31),45)
 	text_at(76,31,142,game.FACTIONS[0][lang],23,GOLD,0,true)
@@ -105,8 +114,8 @@ func banner():
 	var amounts=["","",str(s.gold),str(s.science),str(s.culture)]
 	for i in 5:
 		var x=223+i*134
-		icon(SIGNS[i],Vector2(x,31),28,TINTS[i])
-		text_at(x+22,31,110,amounts[i]+"  "+fmt(inc[i]),20,IVORY)
+		crest(Vector2(x,31),20,SIGNS[i],TINTS[i])
+		text_at(x+26,31,104,(amounts[i]+"  "+fmt(inc[i])).strip_edges(),20,IVORY)
 		hit(Rect2(x-18,4,127,52),"info",titles[i][lang]+"  "+fmt(inc[i])+tr2(" / 回合"," per turn"))
 	var year=4000-40*(game.turn-1)
 	text_at(size.x-550,31,278,tr2("远古时代   ·   ","Ancient   ·   ")+(tr2("公元前 ","") if year>0 else tr2("公元 ",""))+str(abs(year))+(tr2(" 年"," BCE") if year>0 else tr2(" 年"," CE")),18,GOLD,2)
@@ -118,7 +127,7 @@ func banner():
 		var level=game.level(value)
 		var r=Rect2(22,y,236,65)
 		plane(r,SHADE if not r.has_point(mouse) else TEAL,LINE)
-		icon(SIGNS[3+i],Vector2(54,y+31),31,TINTS[3+i])
+		crest(Vector2(54,y+31),21,SIGNS[3+i],TINTS[3+i])
 		text_at(83,y+23,112,[game.DISC,game.CIV][i][level][lang],17)
 		var note=tr2("积累","Ongoing")
 		var f=1.
@@ -156,6 +165,14 @@ func field_info(i):
 	var owner=tr2("无主","Unclaimed")
 	var tid=game.memory[0].town[i]
 	if tid: owner=place(game.cities[tid])
+	var site=game.memory[0].area[i]
+	if site:
+		name_str+="  ·  "+game.LABELS[abs(site)][lang]
+		s=tr2("施工用地","Under construction") if site<0 else tr2("已建成区域","Completed district")
+		if site>0 and game.visible[0][i]:
+			var axis=Districts.AXIS[site-7]
+			var gain=Districts.output(game,game.cities[tid],site,i)
+			s+="   ·   "+[["粮","Food"],["产","Work"],["金","Gold"],["科技","Science"],["文化","Culture"]][axis][lang]+fmt(gain[axis])
 	if game.memory[0].road[i]: owner+=tr2(" · 道路"," · Road")
 	var price=tr2("不可通行","Impassable")
 	if a.walk(i): price=tr2("移动力 ","Movement ")+(movement(trails[i][0]) if trails.has(i) else str(a.COST[b]))
@@ -176,7 +193,8 @@ func details():
 	hit(r,"panel")
 	if game.units.has(selected):
 		var u=game.units[selected]
-		rose(Vector2(x+64,y+62),76)
+		vignette(6 if u.k==4 else 7,Rect2(x+13,y+12,89,101))
+		relief(Rect2(x+13,y+90,89,23),Color("#07162599"))
 		icon("flag" if u.k==5 else "eye",Vector2(x+126,y+39),25)
 		text_at(x+151,y+38,211,game.LABELS[u.k][lang],26,IVORY,0,true)
 		text_at(x+115,y+81,244,tr2("移动力   ","Movement   ")+movement(u.ap)+" / "+str(game.speed(0,u.k)),18,SEA)
@@ -194,19 +212,20 @@ func details():
 	elif game.cities.has(selected):
 		var c=game.cities[selected]
 		var out=game.yields_of(c)
-		icon("town",Vector2(x+47,y+41),36)
-		text_at(x+74,y+39,125,place(c),26,GOLD,0,true)
-		text_at(x+219,y+39,125,tr2("人口  ","Pop.  ")+str(c.pop)+" / "+str(game.housing(c)),18)
+		vignette(0,Rect2(x+13,y+12,96,101))
+		text_at(x+127,y+32,124,place(c),24,GOLD,0,true)
+		text_at(x+249,y+33,158,tr2("人口  ","Pop.  ")+str(c.pop)+" / "+str(game.housing(c)),16)
+		bar(x+128,y+56,205,float(c.food)/game.growth(c),TINTS[0])
 		for j in 5:
-			icon(SIGNS[j],Vector2(x+38+j*65,y+85),21,TINTS[j])
-			text_at(x+52+j*65,y+85,47,fmt(out[j]),16)
+			icon(SIGNS[j],Vector2(x+135+j*54,y+90),18,TINTS[j])
+			text_at(x+145+j*54,y+90,39,fmt(out[j]),15)
 		var msg=tr2("空闲  ·  转为金币","Idle  ·  Minting gold")
 		if c.queue.size():
 			var k=c.queue[0]
 			msg=game.LABELS[k][lang]+"    "+str(c.work)+" / "+str(game.COST[k])
-		center(x+472,y+34,230,msg,17)
-		button(Rect2(x+342,y+62,124,43),"production",tr2("生产队列","Build"),"work",true,true,tr2("管理生产、购买和工作重点","Queue, purchase and labor priority"),17)
-		button(Rect2(x+474,y+62,122,43),"land",tr2("辖地  L","Land  L"),"claim",managing,true,tr2("分配市民、扩展疆域、铺设道路  L","Assign workers, extend territory or build roads  L"),17)
+		center(x+497,y+34,204,msg,17)
+		button(Rect2(x+398,y+62,105,43),"production",tr2("市政厅","Council"),"",true,true,tr2("管理区域、市民与生产   C","Districts, labor and construction   C"),17)
+		button(Rect2(x+511,y+62,85,43),"land",tr2("辖地  L","Land  L"),"",managing,true,tr2("分配市民、扩展疆域、铺设道路  L","Assign workers, extend territory or build roads  L"),17)
 	else:
 		icon("map",Vector2(x+56,y+61),48)
 		var lines=field_info(tile).split("\n")
@@ -217,11 +236,14 @@ func hud():
 	on_map()
 	banner()
 	minimap()
+	if blueprint>=7:
+		plan_panel()
+		return
 	details()
 	if managing: estate_panel()
 	for j in (0 if managing else mini(3,game.events.size())):
 		var r=Rect2(size.x-264,85+j*53,242,43)
-		plane(r,SHADE,Color("#84693f"))
+		plane(r,TEAL if r.has_point(mouse) else SHADE,Color("#84693f"))
 		icon("book",r.position+Vector2(24,21),20)
 		text_at(r.position.x+48,r.position.y+21,179,message(game.events[j]),16)
 		hit(r,"journal",tr2("查看大事记","Open chronicle"))

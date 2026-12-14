@@ -9,6 +9,7 @@ const MUTED=Color("#acbbc4")
 const SEA=Color("#82dbcd")
 const ROSE=preload("res://assets/icons/rose.svg")
 const ART=preload("res://assets/art/dawn.png")
+const MINIATURES=preload("res://assets/art/estuary.png")
 const TINTS=[Color("#b2d37c"),Color("#eda772"),Color("#ffce6c"),Color("#71cfe3"),Color("#c8a4e4")]
 const SIGNS=["food","work","gold","tech","civic"]
 var icons={}
@@ -40,7 +41,7 @@ func prepare():
 	if DisplayServer.get_name()!="headless":
 		font.font_names=PackedStringArray(["PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Arial"])
 		title_font.font_names=PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","Georgia","Times New Roman"])
-	for key in ["copper","amber","fish","food","work","gold","tech","civic","flag","town","eye","map","trophy","gates","book","save","load","arrow","grid","list","dice","close","labor","lock","route","sail","claim"]:
+	for key in ["raise","lower","mill","sky","light","kiln","theater","copper","amber","fish","food","work","gold","tech","civic","flag","town","eye","map","trophy","gates","book","save","load","arrow","grid","list","dice","close","labor","lock","route","sail","claim"]:
 		icons[key]=load("res://assets/icons/"+key+".svg")
 	add_child(audio)
 	audio.music("harbor")
@@ -92,6 +93,36 @@ func plane(r:Rect2,color,border=LINE,decor=false):
 		for x in [r.position.x+6,r.end.x-6]:
 			for y in [r.position.y+6,r.end.y-6]: jewel(x,y,3.6,border)
 
+func vignette(which,r:Rect2,offset=.5):
+	var cell=MINIATURES.get_size()/Vector2(4,2)
+	var corner=Vector2(which%4,which/4)*cell+Vector2(5,5)
+	var span=cell-Vector2(10,10)
+	var crop=r.size*minf(span.x/r.size.x,span.y/r.size.y)
+	draw_texture_rect_region(MINIATURES,r,Rect2(corner+(span-crop)*Vector2(.5,offset),crop))
+	draw_rect(r,Color("#341e13"),false,2.)
+	draw_rect(r.grow(1),LINE,false,1.)
+
+func relief(r:Rect2,shade:Color):
+	var a=r.position
+	var b=r.end
+	draw_polygon(PackedVector2Array([a,Vector2(b.x,a.y),b,Vector2(a.x,b.y)]),PackedColorArray([Color(shade,0.),Color(shade,0.),shade,shade]))
+
+func crest(p,r,glyph,tint):
+	draw_circle(p+Vector2(0,1),r+2,Color("#080f17"),true,-1,true)
+	draw_circle(p,r,Color("#132b38"),true,-1,true)
+	draw_arc(p,r,0.,TAU,42,LINE,1.7,true)
+	draw_arc(p,r,-2.8,-.44,19,GOLD,1.4,true)
+	draw_arc(p,r-3,.0,TAU,40,Color(tint,.35),.95,true)
+	icon(glyph,p,r*1.24,tint)
+
+func brocade(rect:Rect2):
+	var p=rect.position
+	for i in int(rect.size.x/16.):
+		var x=p.x+8.+16.*i
+		var y=p.y+5.
+		draw_polyline(PackedVector2Array([Vector2(x-8,y),Vector2(x,y-4),Vector2(x+8,y),Vector2(x,y+4),Vector2(x-8,y)]),Color("#d2a96b6a"),1.,true)
+		jewel(x,y,1.5,LINE)
+
 func hit(r,key,tip="",ok=true):
 	hits.append([r,key,tip,ok])
 
@@ -108,7 +139,14 @@ func button(r,key,label,ico="",primary=false,ok=true,tip="",pt=18):
 	if pressed==key: base=base.darkened(.22)
 	var col=(NAVY if primary else IVORY) if ok else Color("#81909a")
 	plane(r,base,(GOLD if hot or primary else LINE) if ok else Color("#55606a"))
-	if primary and ok: draw_rect(r.grow(-4),Color("#65452493"),false,1.)
+	if ok:
+		relief(r.grow(-2),Color("#69311550") if primary else Color("#04122268"))
+		rule(r.position.x+5,r.position.y+2,r.size.x-10,Color("#fff9c784") if primary else Color("#aec9cd39"))
+	if primary and ok:
+		draw_rect(r.grow(-4),Color("#6846248a"),false,1.)
+		if r.size.y>52:
+			jewel(r.position.x+6,r.position.y+6,3.,IVORY)
+			jewel(r.end.x-6,r.end.y-6,3.,IVORY)
 	var p=r.get_center()
 	if ico!="":
 		icon(ico,Vector2(r.position.x+28,p.y) if label!="" else p,24,col if primary or not ok else GOLD)
@@ -118,8 +156,10 @@ func button(r,key,label,ico="",primary=false,ok=true,tip="",pt=18):
 	hit(r,key,tip if tip!="" else label,ok)
 
 func bar(x,y,w,fraction,tint):
+	draw_rect(Rect2(x-1,y-1,w+2,7),Color("#050e16"))
 	draw_rect(Rect2(x,y,w,5),Color("#425364"))
 	draw_rect(Rect2(x,y,w*clampf(fraction,0.,1.),5),tint)
+	rule(x,y,w*clampf(fraction,0.,1.),tint.lightened(.48))
 
 func toast(s):
 	flash=s
@@ -155,7 +195,7 @@ func menu():
 		var enabled=i!=1 or saved
 		button(Rect2(x-151,y+250+i*61,302,48),["new","resume","load","prefs","quit"][i],names[i],["flag","arrow","book","work","close"][i],i==0,enabled,tr2("尚无自动存档","No autosave") if not enabled else "",20)
 	button(Rect2(size.x-168,44,122,39),"lang",tr2("English","简体中文"))
-	text_at(52,size.y-50,340,"0.2.0    /    "+tr2("探索与疆域","Frontiers"),15,MUTED)
+	text_at(52,size.y-50,340,"0.3.0    /    "+tr2("河口诸城","Estuary"),15,MUTED)
 	text_at(size.x-490,size.y-50,434,tr2("曦港   ·   澄湾盟","DAWNHAVEN    /    TIDE LEAGUE"),16,IVORY,2,true)
 
 func new_world():

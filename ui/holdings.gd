@@ -59,7 +59,9 @@ func generate_mini():
 		var tid=game.memory[0].town[i]
 		if tid: color=color.lerp(BORDERS[game.cities[tid].owner],.65)
 		if not game.visible[0][i]: color=color.darkened(.33)
-		if not game.seen[0][i]: color=Color("#887750")
+		if not game.seen[0][i]:
+			var age=sin(float(i%a.w)*.47)*.037+sin(float(i/a.w)*.38)*.035+sin(float(i)*1.347)*.032
+			color=Color("#b29a69")*(1.+age)
 		image.set_pixel(i%a.w,i/a.w,color)
 	map_image=ImageTexture.create_from_image(image)
 
@@ -122,6 +124,9 @@ func borders():
 		draw_polyline(pts,Color(BORDERS[edge[0]],opacity),2.,true)
 
 func land_symbols():
+	if blueprint>=7:
+		draw_lots()
+		return
 	var a=game.a
 	var c=game.cities[selected]
 	var labor=game.workforce(c)
@@ -142,6 +147,10 @@ func land_symbols():
 			key="route"
 			color=SEA if game.roads[i] else IVORY
 		if key=="": continue
+		var mark=Districts.code(c,i)
+		if mark:
+			key=EMBLEMS[abs(mark)-7]
+			color=IVORY if mark>0 else GOLD
 		var r=18. if taken else 14.
 		var hot=i==parcel or i==hover or pos.distance_to(mouse)<r
 		draw_circle(pos,r+2,Color("#061a29af"),true,-1,true)
@@ -151,7 +160,7 @@ func land_symbols():
 		if taken and game.roads[i]:
 			draw_circle(pos+Vector2(13,13),10,NAVY,true,-1,true)
 			icon("route",pos+Vector2(13,13),15,GOLD)
-		if taken and stage.cam.size<14.:
+		if taken and not mark and stage.cam.size<14.:
 			var out=a.income(i)
 			var width=0
 			for n in 3:
@@ -166,6 +175,9 @@ func land_symbols():
 		hit(Rect2(pos-Vector2.ONE*r,Vector2.ONE*r*2),"plot"+str(i),a.NAMES[a.biome[i]][lang]+tr2("   ·   查看地块","   ·   Inspect plot"))
 
 func estate_panel():
+	if blueprint>=7:
+		plan_panel()
+		return
 	var c=game.cities[selected]
 	var a=game.a
 	var p=parcel
@@ -192,6 +204,8 @@ func estate_panel():
 	text_at(x,y+220,174,title,19,IVORY,0,true)
 	var status=tr2("工作中","Working") if game.workforce(c).has(p) else tr2("闲置","Idle")
 	if not c.plots.has(p): status=tr2("城心","Center") if p==c.p else (tr2("区外","Outside") if game.claim[p] else tr2("无主","Unclaimed"))
+	var kind=Districts.code(c,p)
+	if kind: status=tr2("已建成","Built") if kind>0 else tr2("预留","Reserved")
 	text_at(x+173,y+220,86,status,15,GOLD,2)
 	var value=a.income(p)
 	for k in 3:
@@ -200,9 +214,73 @@ func estate_panel():
 	var pinned=c.locks.has(p)
 	var owned=c.plots.has(p)
 	var gold=game.states[0].gold
-	if owned:
+	if kind:
+		center(x+130,y+304,255,game.LABELS[abs(kind)][lang],21,GOLD,true)
+	elif owned:
 		button(Rect2(x,y+283,261,43),"lock",tr2("解除锁定","Unpin worker") if pinned else tr2("锁定市民","Pin worker"),"lock",true,pinned or c.locks.size()<c.pop,tr2("优先在本地块工作。人口不足时请先解锁其他地块","Keep this plot staffed. Unpin another if all workers are assigned."),17)
 	else:
 		button(Rect2(x,y+283,261,43),"claim",tr2("纳入辖地    12 金","Annex plot    12 gold"),"claim",true,Land.border(game,c,p) and gold>=Land.ANNEX,tr2("可购买紧邻辖地、距城心两格内的无主地","Annex adjacent unclaimed land within two tiles"),17)
 	button(Rect2(x,y+337,261,43),"pave",tr2("道路已建成","Road built") if game.roads[p] else tr2("修建道路    4 金","Lay road    4 gold"),"route",false,Land.can_pave(game,c,p) and gold>=Land.PAVE,tr2("从城心延伸至五格内的己方或无主陆地。每步 0.5 移动力","Extend a road up to five tiles from town. Each step costs 0.5."),17)
 	button(Rect2(x,y+404,261,42),"land",tr2("完成规划   L","Done   L"),"close")
+
+const Districts=Game.Districts
+const EMBLEMS=["mill","sky","light","kiln","theater"]
+var blueprint=-1
+var candidates={}
+
+func draw_lots():
+	var idx=blueprint-7
+	var axis=Districts.AXIS[idx]
+	for p in candidates:
+		var pos=stage.cam.unproject_position(stage.land.anchor(p))
+		var r=Rect2(pos.x-41,pos.y-21,82,42)
+		var hot=parcel==p or r.has_point(mouse) or hover==p
+		marque(p,GOLD if hot else Color(SEA,.86),3.3 if hot else 1.6,.91)
+		var preview_row=candidates[p]
+		plane(r,Color("#935930") if parcel==p else NAVY,GOLD if hot else SEA)
+		crest(pos-Vector2(22,0),17,EMBLEMS[idx],IVORY if hot else TINTS[axis])
+		center(pos.x+16,pos.y,46,fmt(preview_row.delta[axis]),18,IVORY if hot else TINTS[axis])
+		hit(r,"plot"+str(p),tr2("建成后城市净变化，含市民调配","Net change including reassigned workers"))
+
+func plan_panel():
+	var c=game.cities[selected]
+	var a=game.a
+	var x=size.x-393
+	var y=87
+	var box=Rect2(x,y,368,662)
+	plane(box,NAVY,GOLD,true)
+	hit(box,"panel")
+	x+=20
+	var j=blueprint-7
+	var axis=Districts.AXIS[j]
+	vignette(j+1,Rect2(x,y+19,328,171),.41)
+	relief(Rect2(x,y+68,328,122),Color("#02121dfc"))
+	text_at(x+19,y+159,232,Game.LABELS[blueprint][lang],27,IVORY,0,true)
+	crest(Vector2(x+285,y+156),23,EMBLEMS[j],GOLD)
+	text_at(x,y+217,328,Districts.RULE[j][lang],16,TINTS[axis])
+	divider(x,y+246,327)
+	var valid=candidates.has(parcel)
+	if valid:
+		var data=candidates[parcel]
+		var terrain_name=a.NAMES[a.biome[parcel]][lang]
+		if a.goods[parcel]: terrain_name+="   ·   "+a.GOODS[a.goods[parcel]][lang]
+		text_at(x,y+276,189,terrain_name,20,IVORY,0,true)
+		text_at(x+184,y+277,142,tr2("邻接  ","Adjacency  ")+fmt(data.adj),17,SEA,2)
+		for i in 5: icon(SIGNS[i],Vector2(x+112+i*47,y+320),24,TINTS[i])
+		var base=a.income(parcel)
+		var rows=[[base.x,base.y,base.z,0,0],data.loss,data.gross,data.delta]
+		for row in 4:
+			var yy=y+355+row*33
+			if row%2: draw_rect(Rect2(x,yy-15,328,30),Color("#ffffff0d"))
+			var label=[["原地块","Raw tile"],["施工净变","On order"],["区域产出","District"],["完工净变","Net change"]][row][lang]
+			text_at(x+6,yy,91,label,16,GOLD if row==3 else MUTED)
+			for i in 5:
+				var v=rows[row][i]
+				center(x+112+i*47,yy,45,fmt(v) if v else "–",16,TINTS[i] if v>0 else (Color("#ff9b7f") if v<0 else MUTED))
+		text_at(x,y+499,328,tr2("预计 %d 回合后完工    ·    满意度 %d","Est. %d turns to finish    ·    Morale %d")%[data.turns,data.joy],16)
+		text_at(x,y+530,328,tr2("工期含前序项目，按当前产能估算","Includes queue, at current work rate"),15,MUTED)
+	else:
+		center(x+164,y+338,327,tr2("请选择地图上标记的地块","Select a marked tile on the map"),19,GOLD)
+		center(x+164,y+383,327,tr2("数字为该项资源的净变化","Numbers show the net yield change"),16,MUTED)
+	button(Rect2(x,y+556,328,47),"reserve",tr2("确认选址   ·   加入队列","Confirm site and queue"),"work",true,valid,tr2("选址后市民离开这块土地，取消项目可恢复","Workers leave the site until the order is cancelled"))
+	button(Rect2(x,y+610,328,36),"abort",tr2("返回市政厅   Esc","Back to council   Esc"))

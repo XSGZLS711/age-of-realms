@@ -8,11 +8,11 @@ func frame(name):
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var image=get_viewport().get_texture().get_image()
-		var root=ProjectSettings.globalize_path("res://").get_base_dir().path_join("../work/v2/")
+		var root=ProjectSettings.globalize_path("res://").get_base_dir().path_join("../work/v3/")
 		DirAccess.make_dir_recursive_absolute(root)
 		var error=image.save_png(root+name+".png")
 		assert(error==OK)
-		if name in ["Town","Territory","Sail","Voyage","Menu"]:
+		if name in ["Town","Territory","Sail","Voyage","Menu","Council","District","Capital","Explore","City","Port","Build","Plan","Atlas","Estuary","Quays","Orrery","Scenic"]:
 			assert(image.save_jpg(root+name+".jpg",.91)==OK)
 		print(name," capture ",error," fps ",Engine.get_frames_per_second())
 	print(name," page ",view.page," layer ",view.overlays," hits ",view.hits.size())
@@ -49,6 +49,23 @@ func pointer(p,button=MOUSE_BUTTON_LEFT):
 		e.button_index=button
 		e.pressed=state
 		view._input(e)
+
+func develop(k,p):
+	if view.overlays!="production":
+		click("production")
+		await get_tree().process_frame
+	var town=view.game.cities[view.selected]
+	print("queue district ",k," at ",p," • pop ",town.pop," sites ",town.areas," queue ",town.queue)
+	click("district"+str(k))
+	await get_tree().process_frame
+	assert(view.blueprint==k and view.candidates.has(p))
+	click("plot"+str(p))
+	await get_tree().process_frame
+	if k==10: await frame("District")
+	click("reserve")
+	assert(town.areas[k]==p and town.queue.has(k))
+	assert(view.stage.models.wards.has(p))
+	await get_tree().process_frame
 
 func run(hud):
 	view=hud
@@ -94,6 +111,13 @@ func run(hud):
 	await frame("Build")
 	click("add1")
 	assert(view.game.cities[view.selected].queue==[0,1])
+	await get_tree().process_frame
+	await develop(10,921)
+	click("up2")
+	assert(town.queue==[0,10,1])
+	await get_tree().process_frame
+	await develop(7,861)
+	await frame("Plan")
 	click("close")
 	await get_tree().process_frame
 	view.order("next")
@@ -148,7 +172,30 @@ func run(hud):
 
 	view.flash_end=0
 	await frame("Loaded")
-	for i in 48:
+	view.order("home")
+	await get_tree().process_frame
+	town=view.game.cities[view.selected]
+	if 864 not in town.plots:
+		click("land")
+		await get_tree().process_frame
+		click("plot864")
+		await get_tree().process_frame
+		click("claim")
+		await get_tree().process_frame
+		click("land")
+		await get_tree().process_frame
+	await develop(9,864)
+	await frame("CouncilEN")
+	click("close")
+	for i in 19:
+		view.order("turn")
+		await get_tree().process_frame
+	view.order("lang")
+	await develop(8,802)
+	await develop(11,922)
+	await frame("Council")
+	click("close")
+	for i in 29:
 		view.order("turn")
 		await get_tree().process_frame
 	await frame("Finish")
@@ -156,11 +203,37 @@ func run(hud):
 	view.order("continue")
 	view.order("turn")
 	assert(view.game.turn==62)
+	assert(town.areas.size()==5 and town.areas.keys().all(func(k):return town.built.has(k)))
+	assert(view.stage.models.engines.size()>=2 and view.stage.models.coasters.size()>=1)
 	if not headless:
-		get_window().size=Vector2i(1250,730)
+		get_window().size=Vector2i(1376,842)
 		view.lang=0
 		view.order("home")
-		view.stage.zoom=6.8
+		view.stage.zoom=6.35
+		view.stage.yaw=.24
+		view.stage.tilt=42.
+		view.stage.look(862,true)
 		await frame("Town")
-	print("PASS campaign UI, property, road, labor, right-click sailing, halt & resume, queue, restore, score & turn ",view.game.turn)
+		view.stage.zoom=4.42
+		view.stage.yaw=-.24
+		view.stage.tilt=36.
+		view.stage.look(862,true)
+		await frame("Capital")
+		view.stage.zoom=4.8
+		view.stage.tilt=40.
+		view.stage.yaw=.88
+		view.stage.look(863,true)
+		await frame("Quays")
+		view.stage.zoom=3.54
+		view.stage.tilt=36.
+		view.stage.yaw=.12
+		view.stage.look(864,true)
+		await frame("Port")
+		view.stage.look(802,true)
+		await frame("Orrery")
+		view.order("home")
+		view.order("production")
+		await frame("Estuary")
+		click("close")
+	print("PASS five built districts, queue reorder, campaign UI, property, road, labor, right-click sailing, halt & resume, queue, restore, score & turn ",view.game.turn)
 	get_tree().quit()

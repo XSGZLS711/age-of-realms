@@ -1,4 +1,4 @@
-extends "res://ui/hud.gd"
+extends "res://ui/council.gd"
 
 func dialog(title,w,h,allow_close=true):
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#030f1d80"))
@@ -19,41 +19,6 @@ func preferences():
 		rows.append(["leave",tr2("保存并返回主菜单","Save and return to menu")])
 	for i in rows.size(): button(Rect2(p.x,p.y+10+i*58,440,45),rows[i][0],rows[i][1])
 	center(p.x+220,p.y+rows.size()*58+42,444,"Godot Engine    ·    godotengine.org/license",14,MUTED)
-
-func production():
-	var c=game.cities[selected]
-	var p=dialog(place(c)+tr2("   ·   城市管理","   ·   City"),807,713)
-	var x=p.x
-	var y=p.y
-	var v=game.yields_of(c)
-	text_at(x,y+20,325,tr2("人口  %d / %d      粮食  %d / %d","People %d / %d    Food %d / %d")%[c.pop,game.housing(c),c.food,game.growth(c)],18)
-	button(Rect2(x+389,y,338,42),"focus",tr2("市民分配   ·   ","Labor priority   ·   ")+game.FOCI[c.focus][lang],"food",false,true,tr2("切换工作重点，自动重新分配邻地","Change priority and reassign nearby plots"))
-	for j in 5:
-		icon(SIGNS[j],Vector2(x+12+j*66,y+61),23,TINTS[j])
-		text_at(x+29+j*66,y+61,49,fmt(v[j]),17)
-	divider(x,y+94,727)
-	text_at(x,y+122,292,tr2("添加至队列","Add to queue"),22,GOLD,0,true)
-	text_at(x+393,y+122,300,tr2("生产队列","Build queue")+"    "+str(c.queue.size())+" / 5",22,GOLD,0,true)
-	for k in Game.COST.size():
-		var ok=game.allowed(c,k)
-		var name_str=Game.LABELS[k][lang]
-		var tip=PROJECTS[k][lang]
-		if c.built.has(k): name_str+=tr2("  · 已建","  · Built")
-		elif k==5 and c.pop<2: tip=tr2("需要至少 2 人口","Requires at least 2 citizens")
-		var t=ceili(float(game.COST[k])/v[1])
-		name_str+="     "+str(Game.COST[k])+"  /  "+str(t)+tr2(" 回合"," turns")
-		button(Rect2(x,y+156+54*k,339,44),"add"+str(k),name_str,["food","work","gold","tech","eye","flag","civic"][k],false,ok,tip,17)
-	for i in c.queue.size():
-		var k=c.queue[i]
-		var r=Rect2(x+392,y+156+54*i,335,44)
-		button(r,"remove"+str(i),str(i+1)+"     "+game.LABELS[k][lang]+("   "+str(c.work)+"/"+str(game.COST[k]) if i==0 else ""),"close",false,true,tr2("移出队列，保留已投入的生产力","Remove and retain stored work"))
-		if i==0: bar(r.position.x+6,r.end.y-4,323,float(c.work)/game.COST[k],GOLD)
-	if c.queue.is_empty(): text_at(x+394,y+183,320,tr2("空闲产能按 2 比 1 转化为金币","Idle production converts to gold at 2 to 1"),17,MUTED)
-	if not c.queue.is_empty():
-		var fee=game.price(c)
-		button(Rect2(x+392,y+420,335,42),"rush",tr2("立即完成   ·   %d 金币","Complete now   ·   %d gold")%fee,"gold",false,fee>0 and game.states[0].gold>=fee,tr2("每点剩余生产力消耗 4 金币","Pay 4 gold per missing production point"))
-	text_at(x+393,y+477,335,tr2("点击队列项目可移除","Click a queue item to remove it"),16,MUTED)
-	button(Rect2(x+392,y+491,335,48),"close",tr2("完成","Done"),"arrow",true)
 
 func study():
 	var p=dialog(tr2("科技与社会制度","Research and civics"),810,609)
