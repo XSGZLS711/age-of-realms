@@ -4,8 +4,8 @@
 <key>CFBundleName</key><string>Age of Realms</string>
 <key>CFBundleExecutable</key><string>Realms</string>
 <key>CFBundleIdentifier</key><string>studio.realms.cartography</string>
-<key>CFBundleShortVersionString</key><string>0.2.0</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

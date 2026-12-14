@@ -6,3 +6,6 @@ build/
 *.save
 *.bak
 .qa
+
+# Screenshots are documentation, not game textures.
+docs/screens/*.import

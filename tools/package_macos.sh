@@ -19,3 +19,6 @@ clang -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 tools/launcher.c -o "$D
 if [ ! -d "$DEST/Helpers/Godot.app" ]; then
     ditto "$GODOT_APP" "$DEST/Helpers/Godot.app"
 fi
+mkdir -p "$DEST/Resources/docs/screens"
+cp CREDITS.md README.md PROGRESS.md GAME_DESIGN.md ROADMAP.md "$DEST/Resources/"
+cp docs/screens/*.jpg "$DEST/Resources/docs/screens/"
