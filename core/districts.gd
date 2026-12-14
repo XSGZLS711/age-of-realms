@@ -79,7 +79,7 @@ static func ledger(g,c):
 		[home.x,home.y,home.z,1,1],
 		[labor.x,labor.y,labor.z,c.pop,0],
 		[2*int(b.has(0)),3*int(b.has(1)),4*int(b.has(2)),4*int(b.has(3)),3*int(b.has(6))],
-		[int(c.owner==3),int(tech>=3)+int(c.owner==1)+int(civ>=4),int(c.owner==0)+int(civ>=2)+int(tech>=5),int(civ>=5),int(c.owner==2)+int(civ>=1)],
+		[int(c.owner==3),int(tech>=3)+int(c.owner==1)+int(civ>=4),int(c.owner==0)+int(civ>=2)+int(civ>=3)+int(tech>=5),int(civ>=5),int(c.owner==2)+int(civ>=1)],
 		[0,1,2,0,0] if g.linked.has(c.id) else [0,0,0,0,0],
 		[0,0,0,0,0],[0,0,0,0,0]]
 	var laws=g.Mandates.effects(g,c)

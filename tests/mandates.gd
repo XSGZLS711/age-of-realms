@@ -8,7 +8,10 @@ func _init():
 	var s=g.states[0]
 	assert(not Law.pass_law(g,0,0,0) and not Law.pass_law(g,1,4,0) and not Law.pass_law(g,-1,1,0))
 	s.science=245
+	s.culture=244
+	var previous=g.yields_of(c)[2]
 	s.culture=245
+	assert(g.yields_of(c)[2]==previous+1)
 	var initial=g.yields_of(c)
 	assert(Law.pass_law(g,0,0,0) and g.yields_of(c)[0]==initial[0]+3)
 	assert(Law.pass_law(g,0,1,0) and g.yields_of(c)[1]==initial[1]+2)
