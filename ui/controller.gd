@@ -234,6 +234,13 @@ func order(key):
 	if moving or page=="loading": return
 	last_motion=time
 	if key!="seed": editing=false
+	if key.begins_with("law"):
+		var track=int(key.substr(3,1))
+		var k=int(key.right(1))
+		if game.Mandates.pass_law(game,0,track,k):
+			refresh_view()
+			audio.cue("learn")
+		return
 	if key.begins_with("district"):
 		locate(int(key.substr(8)))
 		return

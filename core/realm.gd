@@ -4,6 +4,7 @@ const March=preload("res://core/march.gd")
 const Province=preload("res://core/province.gd")
 const Districts=preload("res://core/districts.gd")
 const Estuary=preload("res://core/estuary.gd")
+const Mandates=preload("res://core/mandates.gd")
 const RULES=3
 const LIMIT=60
 const COST=[18,24,28,32,14,38,36,32,44,36,40,38]
@@ -48,6 +49,7 @@ func start(opt:Dictionary):
 	prepare_maps()
 	for side in a.starts.size():
 		states.append({"gold":25,"science":0,"culture":0,"contacts":[],"count":0})
+		Mandates.init_state(states[side])
 		var mask=PackedByteArray()
 		mask.resize(a.n)
 		visible.append(mask)
@@ -313,6 +315,7 @@ func finish_project(c):
 	return true
 
 func automate(side:int):
+	Mandates.advise(self,side)
 	var migrating=false
 	for u in units.values():
 		if u.owner!=side: continue
@@ -441,6 +444,8 @@ func restore(file:String)->bool:
 	units=s.units
 	cities=s.cities
 	states=s.states
+	for state in states:
+		if not state.has("active"): Mandates.init_state(state)
 	events=s.events
 	seen=s.seen
 	results=s.results

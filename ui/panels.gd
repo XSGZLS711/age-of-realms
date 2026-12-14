@@ -21,21 +21,51 @@ func preferences():
 	center(p.x+220,p.y+rows.size()*58+42,444,"Godot Engine    ·    godotengine.org/license",14,MUTED)
 
 func study():
-	var p=dialog(tr2("科技与社会制度","Research and civics"),810,609)
+	var p=dialog(tr2("学术与法令","Scholarship and decrees"),1096,765)
+	var s=game.states[0]
+	var laws=Game.Mandates
 	for i in 2:
-		var x=p.x+i*380
-		var value=[game.states[0].science,game.states[0].culture][i]
+		var x=p.x+i*522
+		var value=[s.science,s.culture][i]
 		var l=game.level(value)
-		icon(SIGNS[i+3],Vector2(x+13,p.y+19),29,TINTS[3+i])
-		text_at(x+43,p.y+20,300,[["科技","Science"],["文化","Culture"]][i][lang]+"   "+str(value)+"    "+fmt(inc[3+i]),21,TINTS[3+i])
+		crest(Vector2(x+18,p.y+16),18,SIGNS[i+3],TINTS[i+3])
+		text_at(x+48,p.y+16,320,[["科技","Science"],["文化","Culture"]][i][lang]+"   "+str(value)+"    "+fmt(inc[3+i]),21,TINTS[3+i])
 		for j in 5:
-			var y=p.y+56+j*75
+			var y=p.y+56+j*44
 			var clr=SEA if l>j else (GOLD if j==l else MUTED)
-			jewel(x+7,y+16,5,clr)
-			text_at(x+28,y+16,240,[game.DISC,game.CIV][i][j][lang],19,clr)
-			text_at(x+245,y+16,94,game.NEED[j],17,clr,2)
-			text_at(x+28,y+44,309,STUDY[i][j][lang],16,MUTED)
-	center(p.x+364,p.y+442,702,tr2("各城积累科技与文化，达到门槛后自动获得全境加成。","Cities contribute to both tracks. Each milestone automatically benefits all cities."),17,GOLD)
+			if j<4: draw_line(Vector2(x+17,y+10),Vector2(x+17,y+54),clr,1.,true)
+			jewel(x+17,y+10,6,clr)
+			text_at(x+40,y+10,127,[game.DISC,game.CIV][i][j][lang],18,clr)
+			text_at(x+170,y+10,231,STUDY[i][j][lang],15,MUTED)
+			text_at(x+405,y+10,70,game.NEED[j],17,clr,2)
+		divider(x,p.y+275,485)
+		text_at(x,p.y+307,219,[["研究方向","Research focus"],["社会法令","Decree"]][i][lang],22,GOLD,0,true)
+		var fee=laws.fee(s,i)
+		var delay=s.term[i]-game.turn
+		var note=tr2("首次选择免费","First choice free") if not fee else tr2("改选花费 25 金币","Switch for 25 gold")
+		if delay>0: note=tr2("还需 %d 回合可改选","Change in %d turns")%delay
+		text_at(x+220,p.y+307,262,note,16,MUTED,2)
+		for k in 3:
+			var r=Rect2(x,p.y+339+k*78,486,70)
+			var ok=laws.eligible(game,0,i,k)
+			var key="law"+str(i)+str(k)
+			var current=s.active[i]==k
+			var tone=Color("#215957") if current else Color("#172d3e")
+			if r.has_point(mouse) and ok: tone=TEAL
+			if pressed==key: tone=tone.darkened(.24)
+			plane(r,tone,SEA if current else (GOLD if ok else Color("#3d5159")))
+			var y=r.position.y
+			crest(Vector2(x+35,y+35),21,laws.ICONS[i][k],TINTS[i+3] if ok or current else MUTED)
+			text_at(x+72,y+22,215,laws.NAMES[i][k][lang],19,IVORY if current or ok else MUTED,0,true)
+			text_at(x+72,y+48,394,laws.NOTES[i][k][lang],16,IVORY if current else MUTED)
+			var msg=tr2("施行中","Active") if current else tr2("选择","Adopt")
+			if not current and not ok:
+				if l<=k: msg=tr2("需 %d 点","Need %d")%Game.NEED[k]
+				elif delay>0: msg=tr2("暂不可选","On hold")
+				else: msg=tr2("金币不足","Need gold")
+			text_at(x+285,y+22,182,msg,16,SEA if current else (GOLD if ok else MUTED),2)
+			hit(r,key,laws.NOTES[i][k][lang]+"\n"+msg,ok)
+	center(p.x+508,p.y+604,1006,tr2("里程碑自动生效。每列可选一项，施行六回合后方可更换。","Milestones apply automatically. Choose one per column. Each change binds for six turns."),17,GOLD)
 
 func scoreboard():
 	if game.scenario:

@@ -12,7 +12,7 @@ func frame(name):
 		DirAccess.make_dir_recursive_absolute(root)
 		var error=image.save_png(root+name+".png")
 		assert(error==OK)
-		if name in ["Town","Territory","Sail","Voyage","Menu","Council","District","Capital","Explore","City","Port","Build","Plan","Atlas","Estuary","Quays","Orrery","Scenic","Compact","Harbor","Oath","Valley"]:
+		if name in ["Town","Territory","Sail","Voyage","Menu","Council","District","Capital","Explore","City","Port","Build","Plan","Atlas","Estuary","Quays","Orrery","Scenic","Compact","Harbor","Oath","Valley","Decrees"]:
 			assert(image.save_jpg(root+name+".jpg",.91)==OK)
 		print(name," capture ",error," fps ",Engine.get_frames_per_second())
 	print(name," page ",view.page," layer ",view.overlays," hits ",view.hits.size())
@@ -253,8 +253,16 @@ func run(hud):
 		await frame("Estuary")
 		click("close")
 	print("PASS five built districts, queue reorder, campaign UI, property, road, labor, right-click sailing, halt & resume, queue, restore, score & turn ",view.game.turn)
-	var regular=FileAccess.get_sha256(view.primary_auto)
+	view.order("study")
+	await get_tree().process_frame
+	click("law02")
+	await get_tree().process_frame
+	click("law10")
+	assert(view.game.states[0].active==[2,0])
+	await frame("Decrees")
+	click("close")
 	view.order("leave")
+	var regular=FileAccess.get_sha256(view.primary_auto)
 	await get_tree().process_frame
 	click("scenario")
 	await ready_world()

@@ -14,7 +14,7 @@ const RULE=[
 	["近岸浅海专属，鱼群与商路增加金币","Coastal shoals only. Fish and trade add gold"],
 	["丘陵、铜矿增产，满意度 −12","Hills and copper add work. Morale −12"],
 	["相邻市中心和区域增加文化，满意度 +18","Culture near town and districts. Morale +18"]]
-const ROWS=[["城址","Center"],["市民","Workers"],["建筑","Buildings"],["文明","Society"],["商路","Trade"],["区域","Districts"],["民意","Morale"]]
+const ROWS=[["城址","Center"],["市民","Workers"],["建筑","Buildings"],["文明与法令","Realm & laws"],["商路","Trade"],["区域","Districts"],["民意","Morale"]]
 
 static func capacity(c):
 	return mini(5,2+c.pop/2)
@@ -65,7 +65,7 @@ static func output(g,c,k,p):
 
 static func mood(g,c):
 	var luxury=g.workforce(c).any(func(p):return g.a.goods[p]==3)
-	return clampi(74-c.pop*4+8*int(luxury)+5*int(g.linked.has(c.id))+18*int(c.built.has(STAGE))-12*int(c.built.has(KILN)),0,100)
+	return clampi(74+g.Mandates.morale(g,c)-c.pop*4+8*int(luxury)+5*int(g.linked.has(c.id))+18*int(c.built.has(STAGE))-12*int(c.built.has(KILN)),0,100)
 
 static func ledger(g,c):
 	var s=g.states[c.owner]
@@ -82,6 +82,8 @@ static func ledger(g,c):
 		[int(c.owner==3),int(tech>=3)+int(c.owner==1)+int(civ>=4),int(c.owner==0)+int(civ>=2)+int(tech>=5),int(civ>=5),int(c.owner==2)+int(civ>=1)],
 		[0,1,2,0,0] if g.linked.has(c.id) else [0,0,0,0,0],
 		[0,0,0,0,0],[0,0,0,0,0]]
+	var laws=g.Mandates.effects(g,c)
+	for i in 5: table[3][i]+=laws[i]
 	for k in c.areas:
 		if k not in c.built: continue
 		var v=output(g,c,k,c.areas[k])
@@ -92,6 +94,9 @@ static func ledger(g,c):
 	var total=[0,0,0,0,0]
 	for row in table:
 		for i in 5: total[i]+=row[i]
+	if total[1]<1:
+		table[6][1]+=1-total[1]
+		total[1]=1
 	return {"rows":table,"net":total,"joy":joy}
 
 static func preview(g,c,k,p):
