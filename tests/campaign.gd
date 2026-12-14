@@ -29,4 +29,33 @@ func _init():
 		var end=g.record.duplicate(true)
 		g.continued=true
 		assert(g.advance() and g.record==end)
+	faith_campaign()
 	quit()
+
+# A complete faith game. Only ordinary production, diplomacy and mission
+# commands supplement the same autonomous development used by rivals.
+func faith_campaign():
+	var g=Game.new()
+	g.start({"seed":8135,"width":60,"height":40,"style":1,"climate":1,"wealth":1,"players":2,"saga":true,"nation":6,"limit":120})
+	var capital=g.found(0,1)
+	assert(capital>0 and g.plan(0,capital,14))
+	var missions=0
+	for t in 120:
+		if not g.results.is_empty(): break
+		g.automate(0)
+		var s=g.states[0]
+		for c in g.cities.values():
+			if c.owner==0:
+				g.plan(0,c.id,14)
+		if g.Crown.progress(g,0)[3][0]==0:
+			g.Congress.mission(g,0,0)
+		if 1 in s.contacts:
+			if not g.Congress.pair(g,0,1).open:
+				g.Congress.act(g,0,1,2)
+			if g.Congress.act(g,0,1,6): missions+=1
+		assert(g.advance())
+	assert(g.ending==3 and g.won() and missions>0 and g.record[0][3]==[2,2])
+	assert(g.save_game("user://faith-victory.save"))
+	var finished=Game.new()
+	assert(finished.restore("user://faith-victory.save") and finished.snapshot()==g.snapshot())
+	print("PASS faith campaign, turn ",g.final_turn,", player missions ",missions,", majority in both realms, reopened victory")

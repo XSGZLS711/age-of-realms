@@ -102,7 +102,8 @@ static func rival_plan(s):
 	for t in 2:
 		var tr=s.tracks[t]
 		if 23 in tr.done or tr.done.size()%2==1: continue
-		var era=tr.done.size()/2
+		var era=0
+		while era<7 and era*3+2 in tr.done: era+=1
 		tr.pref=plan[t][era]
 		if t and aim==4: tr.pref=1
 		if not t and aim==2 and era in [2,3]: tr.pref=1

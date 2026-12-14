@@ -31,6 +31,11 @@ static func preview(g,i,id,p):
 	if target.get("k",0)==5: counter=0
 	return {"target":target.id,"hit":hit,"loss":counter,"power":power,"defense":resist,"terrain":bonus,"capture":city and hit==target.hp and counter<u.hp}
 
+static func withdraw(g,side):
+	g.states[side].fallen=true
+	for u in g.units.values():
+		if u.owner==side: g.units.erase(u.id)
+
 static func conquer(g,i,c):
 	var former=c.owner
 	g.states[former].count-=1
@@ -46,9 +51,7 @@ static func conquer(g,i,c):
 		if g.roads[p]==former+1: g.roads[p]=i+1
 	g.Province.reconnect(g)
 	if g.states[former].count==0:
-		g.states[former].fallen=true
-		for u in g.units.values():
-			if u.owner==former: g.units.erase(u.id)
+		withdraw(g,former)
 	for j in [i,former]:
 		for p in [c.p]+c.plots:
 			g.memory[j].flag[p]=i+1
@@ -75,7 +78,10 @@ static func strike(g,i,id,p):
 		if d.has("pop"):
 			if v.capture: conquer(g,i,d)
 			else: d.hp=1
-		else: g.units.erase(d.id)
+		else:
+			g.units.erase(d.id)
+			if d.k==5 and not g.states[j].count and not g.units.values().any(func(z):return z.owner==j and z.k==5):
+				withdraw(g,j)
 	g.refresh()
 	return true
 

@@ -502,8 +502,18 @@ func save_game(file:String)->bool:
 	var data=var_to_bytes(snapshot())
 	f.store_32(data.size())
 	f.store_buffer(data)
-	f.store_pascal_string(data.hex_encode().sha256_text())
+	var digest=data.hex_encode().sha256_text()
+	f.store_pascal_string(digest)
+	f.flush()
+	var complete=f.get_error()==OK and f.get_length()==data.size()+72
 	f.close()
+	# Check the bytes on disk before rotating either of the two working saves.
+	if not complete: return false
+	var check=FileAccess.open(file+".tmp",FileAccess.READ)
+	if check==null or check.get_32()!=data.size(): return false
+	var verified=check.get_buffer(data.size())==data and check.get_pascal_string()==digest
+	check.close()
+	if not verified: return false
 	var full=ProjectSettings.globalize_path(file)
 	if FileAccess.file_exists(file):
 		if DirAccess.rename_absolute(full,full+".bak")!=OK: return false

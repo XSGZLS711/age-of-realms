@@ -116,6 +116,7 @@ static func permit(g,c,k):
 static func progress(g,i):
 	var s=g.states[i]
 	var controlled=0
+	var capitals=0
 	var majority=0
 	var living=0
 	var galleries=0
@@ -128,6 +129,9 @@ static func progress(g,i):
 		if 16 in c.built: ship=true
 	for j in g.states.size():
 		var t=g.states[j]
+		# Reserve a place for a living settler, but never require a capital that
+		# an eliminated expedition did not get a chance to found.
+		if t.capital or not t.fallen: capitals+=1
 		if t.capital and g.cities[t.capital].owner==i: controlled+=1
 		if not t.fallen:
 			living+=1
@@ -136,7 +140,7 @@ static func progress(g,i):
 	for t in 2:
 		var tr=s.tracks[t]
 		paths.append(16-g.Paths.route_to(tr,23).size())
-	return [[paths[0]+int(ship),17],[paths[1]+mini(3,galleries),19],[controlled,g.states.size()],[majority,living],[s.chairs,g.Congress.PRIZES],[mini(g.turn-1,g.limit),g.limit]]
+	return [[paths[0]+int(ship),17],[paths[1]+mini(3,galleries),19],[controlled,maxi(1,capitals)],[majority,living],[s.chairs,g.Congress.PRIZES],[mini(g.turn-1,g.limit),g.limit]]
 
 static func conclude(g):
 	if not g.results.is_empty(): return

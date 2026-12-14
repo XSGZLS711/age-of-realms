@@ -161,14 +161,20 @@ func run(hud):
 	view.order("close")
 	for i in 11:
 		view.order("turn")
-		await get_tree().process_frame
+		await idle()
 	view.order("home")
 	view.order("save")
 	var before=view.game.snapshot().duplicate(true)
 	view.order("turn")
+	await idle()
+	assert(view.game.turn==before.turn+1)
 	view.order("restore")
+	assert(view.page=="loading")
 	await ready_world()
-	assert(before==view.game.snapshot())
+	var after=view.game.snapshot()
+	for key in before:
+		assert(before[key]==after[key],"Mismatched save field: "+key)
+	assert(before==after)
 	view.stage.zoom=8.
 	if not headless: get_window().size=Vector2i(1160,660)
 
@@ -191,7 +197,7 @@ func run(hud):
 	click("close")
 	for i in 19:
 		view.order("turn")
-		await get_tree().process_frame
+		await idle()
 	view.order("lang")
 	await develop(8,802)
 	await develop(11,922)
@@ -199,7 +205,7 @@ func run(hud):
 	click("close")
 	for i in 29:
 		view.order("turn")
-		await get_tree().process_frame
+		await idle()
 	await frame("Finish")
 	assert(view.overlays=="finish")
 	view.order("continue")
@@ -282,7 +288,7 @@ func run(hud):
 	assert(view.game.snapshot()==snapshot)
 	for i in 23:
 		view.order("turn")
-		await get_tree().process_frame
+		await idle()
 	assert(view.overlays=="finish" and not view.game.won())
 	await frame("Oath")
 	assert(FileAccess.get_sha256(view.primary_auto)==regular)

@@ -1,6 +1,7 @@
 extends Node
 var score=AudioStreamPlayer.new()
 var sfx=AudioStreamPlayer.new()
+var ensemble=preload("res://ui/ensemble.gd").new()
 var enabled=true
 var title=""
 var library={}
@@ -28,6 +29,7 @@ func _ready():
 	sfx.volume_db=-8.
 	add_child(score)
 	add_child(sfx)
+	add_child(ensemble)
 	score.finished.connect(func():
 		if enabled: score.play())
 
@@ -42,6 +44,7 @@ func landscape(game,cell):
 
 func listen(game,stage,dt):
 	if not enabled or DisplayServer.get_name()=="headless": return
+	if game.saga and score.playing: ensemble.follow(game.states[0].era,score.get_playback_position())
 	sample_in-=dt
 	if sample_in<=0.:
 		var cell=game.a.closest(Vector2(stage.focus.x,stage.focus.z))
@@ -55,6 +58,8 @@ func listen(game,stage,dt):
 		if not amplitudes[key] and beds[key].playing: beds[key].stop()
 
 func quiet():
+	ensemble.stop()
+	ensemble.bar=-1
 	for key in beds:
 		beds[key].stop()
 		amplitudes[key]=0.

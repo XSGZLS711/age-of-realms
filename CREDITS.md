@@ -4,6 +4,8 @@
 
 0.3.0 的八幅局内场景与人物画作来自项目专用的 OpenAI 原创图像生成，保存在 assets/art/estuary.png。草地、砂岩、黄草与海图纹理使用同样方式生成的 assets/art/swatch.png。引擎在运行时采样分区，未将任何画作充作可移动场景。建筑轮廓、拱廊、层叠穹顶、水轮、活动星仪、灯塔、炉场、环形看台和驮兽均在 world/landmarks.gd 中以程序化网格生成。docs/screens 是本版本 Apple M4 上的真实游戏帧，由 tests/play.gd 直接从 Godot 视口保存。
 
+0.4.0 的八位原创领袖来自为本项目生成的 OpenAI 画作，由 Godot 分切并压缩为 assets/art/envoy0.webp 至 envoy7.webp。城市轮廓、屋面、现代街区、窗灯、城墙、行人和编队继续以项目代码构建。ui/ensemble.gd 实时合成八组随时代切换的短伴奏，叠加在原有的航行主题上。各段均未引用外部录音。
+
 运行时采用 [Godot Engine 4.5.1 标准版](https://github.com/godotengine/godot-builds/releases/tag/4.5.1-stable)，按 MIT 许可使用。随附 GODOT-LICENSES.txt 为该运行时提供的版权声明及第三方组件通知。正式发行前仍需完成资产来源、命名、平台分发和签名审核。
 
 | 官方文件 | 已比对的 SHA-256 |

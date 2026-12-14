@@ -55,6 +55,20 @@ func _init():
 	var h=Game.new()
 	assert(h.restore("user://capitals.save") and g.snapshot()==h.snapshot())
 	print("PASS diplomacy, commerce, fog sharing, breach, peace, promotion, combat preview, occupation and dominion")
+	var early=Game.new()
+	early.start({"seed":8135,"width":60,"height":40,"style":1,"climate":1,"wealth":1,"players":2,"saga":true,"nation":1})
+	assert(early.found(0,1)>0 and early.Crown.progress(early,0)[2]==[1,2])
+	early.Congress.meet(early,0,1)
+	assert(early.Congress.act(early,0,1,4))
+	var first=early.units[3].p
+	var edge=early.a.near[first].filter(func(q):return early.at(q,early.units).is_empty() and early.a.walk(q))[0]
+	early.spawn(0,edge,13)
+	early.units[3].hp=1
+	early.refresh()
+	assert(early.Encounters.strike(early,0,early.next_id-1,first))
+	early.Crown.conclude(early)
+	assert(early.states[1].fallen and early.Crown.progress(early,0)[2]==[1,1] and early.ending==2)
+	print("PASS no unreachable capital when the last settler falls before founding")
 	for route in [0,1,3,4,5]:
 		g=fresh()
 		leader=g.states[0]

@@ -37,5 +37,13 @@ func _init():
 		g.advance()
 		h.advance()
 		assert(g.snapshot()==h.snapshot())
+	var manual=new_world()
+	var side=manual.states[0]
+	for node in 18:
+		assert(manual.Paths.set_route(side,0,node))
+		manual.Paths.apply(manual,0,0,manual.Paths.price(0,node))
+	assert(side.tracks[0].done.size()==18)
+	manual.Paths.rival_plan(side)
+	assert(side.tracks[0].queue.size()>0 and side.tracks[0].queue.back()==23)
 	print("PASS two research trees, branches, replanning, partial credit, eight eras, deterministic replay")
 	quit()
