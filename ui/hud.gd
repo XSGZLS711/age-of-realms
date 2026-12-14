@@ -44,7 +44,8 @@ func on_map():
 		var r=Rect2(pos.x-w*.5,pos.y-33,w,34)
 		if not Rect2(Vector2.ZERO,size).intersects(r): continue
 		if r.position.x<260 and r.position.y<227 and r.end.y>64:
-			r.position.x=minf(268.,r.end.x+64.)
+			if r.end.x<189: continue
+			r.position.x=268.
 		elif r.end.x>size.x-266 and r.position.y<250 and r.end.y>64:
 			r.position.y=252.
 		for zone in occupied:
@@ -65,7 +66,7 @@ func on_map():
 			if zone.grow(23).has_point(p): p.y=zone.end.y+26
 		occupied.append(Rect2(p-Vector2(21,21),Vector2(42,42)))
 		var s=23 if selected==u.id else 19
-		if a.biome[u.p]<=a.REEF: p.y-=16.
+		if a.biome[u.p]<=a.REEF: p.y-=maxf(20.,size.y*.28/stage.cam.size)
 		draw_circle(p+Vector2(0,2),s+2,Color("#0c1b28aa"),true,-1,true)
 		draw_circle(p,s,CRESTS[u.owner] if u.ap>0 and not u.wait else SHADE,true,-1,true)
 		draw_arc(p,s,0.,TAU,44,IVORY if u.id==selected else GOLD,2.,true)

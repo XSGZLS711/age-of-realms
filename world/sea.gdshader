@@ -24,11 +24,11 @@ void fragment(){
 	float ribbons=pow(max(0.,cos(stream*16.+TIME*3.3+chop*3.)),5.);
 	c+=lake*vec3(.16,.24,.19)*ribbons*wave;
 	float glimmer=pow(max(0.,cos((p.x+.35*p.y)*26.+TIME*.88+wave*22.)),8.);
-	c+=vec3(.30,.35,.32)*glimmer*smoothstep(.56,.89,chop)*(1.-lake);
+	c+=vec3(.18,.21,.20)*glimmer*smoothstep(.64,.90,chop)*(1.-lake);
 	float foam=1.-smoothstep(.025,.11,depth+.05*wave-.023);
 	float ripples=sin(depth*76.-TIME*2.3+chop*6.);
 	c+=vec3(.29,.40,.36)*(1.-.68*lake)*max(foam*.95,(1.-smoothstep(.12,.28,depth))*smoothstep(.65,.98,ripples)*band);
-	c+=vec3(.44,.52,.57)*smoothstep(.76,.96,chop)*(.45+.55*ink(p*.75+vec2(t*.3)));
+	c+=vec3(.25,.34,.33)*smoothstep(.76,.96,chop)*(.45+.55*ink(p*.75+vec2(t*.3)));
 	if (show_grid) c=mix(c,vec3(.82,.90,.75),.4*(1.-smoothstep(.003,.025,hex_line(p))));
 	float edge=ink(p*3.8)*.44+ink(p*9.5)*.32+ink(p*39.)*.24;
 	ALBEDO=mix(chart(p)*.79,tint(c,f),smoothstep(.23,.48,f.x+.24*(edge-.5)));

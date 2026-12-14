@@ -21,7 +21,7 @@ func movement(ticks):
 	return str(ticks/2)+(".5" if ticks%2 else "")
 
 func route_marks(u):
-	var target=hover if overlays=="" and hover>=0 and hover!=u.p and (u.route.is_empty() or Input.is_key_pressed(KEY_SHIFT)) else -1
+	var target=hover if overlays=="" and not moving and time-last_motion>.08 and hover>=0 and hover!=u.p and (u.route.is_empty() or Input.is_key_pressed(KEY_SHIFT)) else -1
 	if preview_target!=target:
 		preview_target=target
 		preview=trails[target][1] if trails.has(target) else game.route_to(u.id,target)

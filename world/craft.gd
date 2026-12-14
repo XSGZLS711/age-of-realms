@@ -54,7 +54,8 @@ func skiff(colors):
 			var tone=LINEN.darkened(.066 if i%2 else .0)
 			if i in [0,11] or j==0: tone=colors
 			elif i in [1,10]: tone=BRASS
-			elif absf(i-5.5)*1.25+absf(j-4.5)<3.2: tone=colors
+			elif absf(i-5.5)+absf(j-4.5)<4.1: tone=colors
+			if absf(i-5.5)+absf(j-4.5)<1.6: tone=BRASS
 			quad(cloth(u,v),cloth(u+1./12.,v),cloth(u+1./12.,v+.1),cloth(u,v+.1),tone)
 	for side in [-1.,1.]:
 		beam(UP*.87,rib(.91,1.,side),.0056,PALE)

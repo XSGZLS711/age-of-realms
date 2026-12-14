@@ -11,6 +11,9 @@ func frame(name):
 		var root=ProjectSettings.globalize_path("res://").get_base_dir().path_join("../work/v2/")
 		DirAccess.make_dir_recursive_absolute(root)
 		var error=image.save_png(root+name+".png")
+		assert(error==OK)
+		if name in ["Town","Territory","Sail","Voyage","Menu"]:
+			assert(image.save_jpg(root+name+".jpg",.91)==OK)
 		print(name," capture ",error," fps ",Engine.get_frames_per_second())
 	print(name," page ",view.page," layer ",view.overlays," hits ",view.hits.size())
 
@@ -59,9 +62,16 @@ func run(hud):
 	await ready_world()
 	await frame("Explore")
 	assert(view.page=="play")
+	assert(is_equal_approx(view.progress,1.))
+	for sound in view.audio.ENVIRONMENTS:
+		assert(view.audio.beds[sound].stream.loop_end>0)
+	assert(view.audio.landscape(view.game,864)=="surf")
+	assert(view.audio.landscape(view.game,862)=="brook")
+	assert(view.audio.landscape(view.game,863)=="grove")
 	click("found")
 	await frame("City")
 	assert(view.game.cities.size()==1)
+	assert(view.audio.landscape(view.game,862)=="square")
 	click("land")
 	await frame("Survey")
 	assert(view.managing)
@@ -76,6 +86,7 @@ func run(hud):
 		await get_tree().process_frame
 	click("lock")
 	assert(town.locks==[920] and view.game.roads[920]==1 and view.game.states[0].gold==5)
+	assert(view.stage.models.fields.has(920) and view.stage.models.links.size()>=2)
 	await frame("Territory")
 	click("land")
 	await get_tree().process_frame
@@ -102,7 +113,13 @@ func run(hud):
 	await idle()
 	assert(view.game.units[2].p==986 and view.game.units[2].route.is_empty())
 	view.stage.zoom=5.6
+	assert(view.stage.models.at_sea.has(2) and view.flash_end<=view.time)
+	if not headless:
+		view.stage.look(986,true)
+		view.tap_map(focus_tile(986),false)
+		view.choose(2,false)
 	await frame("Sail")
+	view.choose(2,false)
 	view.order("scout")
 	await idle()
 	view.order("grid")

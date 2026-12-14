@@ -50,6 +50,7 @@ func _process(dt):
 			stage.tilt=clampf(stage.tilt+(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_F)))*dt*40.,32.,78.)
 			hover=stage.pick(mouse) if under(mouse)[1]=="" and not dragging else -1
 		stage.update_cam(dt)
+		audio.listen(game,stage,dt)
 	var h=under(mouse)
 	mouse_default_cursor_shape=CURSOR_POINTING_HAND if h[3] and not h[1] in ["panel","info"] else CURSOR_ARROW
 	queue_redraw()
@@ -93,6 +94,7 @@ func begin(path=""):
 	show_panel("")
 	progress=0.
 	page="loading"
+	audio.quiet()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if stage!=null:
@@ -126,6 +128,7 @@ func begin(path=""):
 
 func end_turn():
 	if not game.advance(): return
+	flash_end=0.
 	refresh_view()
 	if game.units.has(selected):
 		tile=game.units[selected].p
