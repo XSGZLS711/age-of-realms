@@ -5,7 +5,7 @@ func _init():
 	var node=Node3D.new()
 	var surface=preload("res://world/surface.gd").new()
 	var t=Time.get_ticks_msec()
-	surface.generate(game,node)
+	await surface.generate(game,node)
 	print("terrain ms ",Time.get_ticks_msec()-t," nodes ",node.get_child_count())
 	assert(surface.height(game.a.pos[game.a.starts[0]])<.6)
 	node.free()

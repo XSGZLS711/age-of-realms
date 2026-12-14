@@ -14,7 +14,7 @@ var grid=false
 var models=preload("res://world/settlements.gd").new()
 var timer=0.
 
-func build(sim):
+func build(sim,report=Callable()):
 	game=sim
 	var sky=WorldEnvironment.new()
 	var env=Environment.new()
@@ -43,9 +43,9 @@ func build(sim):
 	cam.far=130.
 	add_child(cam)
 	cam.current=true
-	land.generate(game,self)
+	await land.generate(game,self,report)
 	add_child(models)
-	models.populate(land,game)
+	await models.populate(land,game,report)
 	look(game.a.starts[0],true)
 
 func look(i,immediate=false):
@@ -59,6 +59,12 @@ func toggle_grid():
 	grid=not grid
 	for i in 2: land.mats[i].set_shader_parameter("show_grid",grid)
 
+func zoom_at(pixel:Vector2,factor):
+	var viewport=cam.get_viewport().get_visible_rect().size
+	var next=clampf(zoom*factor,5.,29.)
+	pan((pixel-viewport*.5)*(zoom-next)/viewport.y)
+	zoom=next
+
 func pan(d:Vector2):
 	var right=Vector3(cos(rot),0,-sin(rot))
 	var down=Vector3(sin(rot),0,cos(rot))
@@ -71,8 +77,9 @@ func update_cam(dt):
 	var k=1.-exp(-dt*10.)
 	rot=lerp_angle(rot,yaw,k)
 	focus=focus.lerp(target,k)
-	if (zoom>=17.)!=(cam.size>=17.): models.update_lod(zoom)
+	var old=cam.size
 	cam.size=lerpf(cam.size,zoom,k)
+	if (old>=17.)!=(cam.size>=17.): models.update_lod(cam.size)
 	var angle=deg_to_rad(tilt)
 	cam.position=focus+Vector3(sin(rot)*cos(angle),sin(angle),cos(rot)*cos(angle))*40.
 	cam.look_at(focus,Vector3.UP)

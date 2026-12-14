@@ -3,6 +3,7 @@ var dragging=false
 var press_point=Vector2.ZERO
 var pan_active=false
 var fresh_seed=false
+var progress=0.
 var autosave="user://auto.save"
 var manualsave="user://campaign.save"
 
@@ -30,6 +31,9 @@ func _draw():
 			rose(pos-Vector2(0,60),92)
 			center(pos.x,pos.y+42,468,tr2("绘制山川与洋流","Charting mountains and seas"),31,IVORY,true)
 			divider(pos.x-160,pos.y+91,320)
+			bar(pos.x-160,pos.y+123,320,progress,SEA)
+			var step=tr2("勘定疆界","Surveying") if progress<.08 else (tr2("雕刻地貌","Sculpting terrain") if progress<.44 else (tr2("描绘海岸","Mapping coasts") if progress<.81 else tr2("栽种植被","Planting forests")))
+			center(pos.x,pos.y+157,380,step+"    "+str(roundi(progress*100.))+"%",17,MUTED)
 	if overlays!="": panel()
 	tooltip()
 	if curtain>0.: draw_rect(Rect2(Vector2.ZERO,size),Color(.02,.052,.083,curtain))
@@ -75,6 +79,9 @@ func save_slot(path):
 	update_files()
 	return true
 
+func loading_status(value):
+	progress=clampf(value,0.,1.)
+
 func begin(path=""):
 	var next=Game.new()
 	if not path.is_empty():
@@ -84,6 +91,7 @@ func begin(path=""):
 				return
 			toast(tr2("已恢复上一次备份","Restored previous backup"))
 	show_panel("")
+	progress=0.
 	page="loading"
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -95,7 +103,11 @@ func begin(path=""):
 	game=next
 	stage=Stage.new()
 	get_parent().add_child(stage)
-	stage.build(game)
+	stage.visible=false
+	await stage.build(game,loading_status)
+	loading_status(1.)
+	await get_tree().process_frame
+	stage.visible=true
 	selected=-1
 	hover=-1
 	tile=-1
@@ -364,7 +376,7 @@ func _input(e):
 		key_input(e)
 		return
 	if e is InputEventMagnifyGesture and page=="play" and overlays=="":
-		stage.zoom=clampf(stage.zoom/e.factor,5.,29.)
+		stage.zoom_at(e.position,1./e.factor)
 	if e is InputEventPanGesture and page=="play" and overlays=="":
 		stage.pan(e.delta*stage.zoom*.026)
 	if e is InputEventMouseMotion:
@@ -377,7 +389,7 @@ func _input(e):
 	var key=under(mouse)
 	var board=page=="play" and overlays=="" and key[1]==""
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		if board and e.pressed: stage.zoom=clampf(stage.zoom*(.88 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.13),5.,29.)
+		if board and e.pressed: stage.zoom_at(e.position,.88 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.13)
 		return
 	if e.pressed:
 		press_point=mouse

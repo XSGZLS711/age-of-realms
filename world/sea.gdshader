@@ -12,6 +12,8 @@ void fragment(){
 	float depth=COLOR.r;
 	float lake=COLOR.b;
 	float t=TIME*.32;
+	vec2 angle=COLOR.ga*2.-1.;
+	float stream=atan(angle.y,angle.x);
 	float band=ink(p*vec2(4.,15.)+vec2(t*1.5,t*3.));
 	float wave=ink(p*vec2(2.6,8.)+vec2(-t,t*2.));
 	float chop=wave*.57+band*.43;
@@ -19,6 +21,10 @@ void fragment(){
 	c=mix(c,vec3(.012,.072,.145),smoothstep(.51,.94,depth));
 	c=mix(c,vec3(.034,.225,.255),lake*.83);
 	c*=.86+.27*chop+.08*ink(p*3.);
+	float ribbons=pow(max(0.,cos(stream*16.+TIME*3.3+chop*3.)),5.);
+	c+=lake*vec3(.16,.24,.19)*ribbons*wave;
+	float glimmer=pow(max(0.,cos((p.x+.35*p.y)*26.+TIME*.88+wave*22.)),8.);
+	c+=vec3(.30,.35,.32)*glimmer*smoothstep(.56,.89,chop)*(1.-lake);
 	float foam=1.-smoothstep(.025,.11,depth+.05*wave-.023);
 	float ripples=sin(depth*76.-TIME*2.3+chop*6.);
 	c+=vec3(.29,.40,.36)*(1.-.68*lake)*max(foam*.95,(1.-smoothstep(.12,.28,depth))*smoothstep(.65,.98,ripples)*band);

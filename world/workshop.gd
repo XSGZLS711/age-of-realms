@@ -57,8 +57,19 @@ func pine(snow=false):
 	loft(Vector3.ZERO,[[-.08,.043,1],[.53,.022,1]],WOOD,6)
 	var c=Color("#316241") if not snow else Color("#496e66")
 	for i in 5:
-		var r=.235-i*.032
+		var r=.220-i*.032
 		loft(UP*(.12+i*.123),[[.0,.045,.8],[.018,r,.57],[.093,r*.82,.88],[.275,.008,1.17]],c.lightened(i*.029),11,.24,i*1.17)
+		# Independent flared branch fans break the canopy silhouette.
+		for j in 10:
+			var d=X.rotated(UP,j*2.4+i*1.22)
+			var from=UP*(.265+i*.123)
+			var tip=from+d*r*rng.randf_range(1.04,1.42)-UP*r*.71
+			var mid=from.lerp(tip,.70)
+			var side=d.cross(UP)*r*.41
+			var tone=c.lightened(.035*i+.055*rng.randf())
+			if snow: tone=Color("#c6dbdc")
+			tri(from,mid+side,tip,tone)
+			tri(from,tip,mid-side,tone.darkened(.12))
 		if snow: loft(UP*(.205+i*.123),[[0.,r*.86,.84],[.048,r*.68,.88],[.205,.006,1.]],Color("#edf6ff"),9,.19)
 
 func crown(tropical=false):
@@ -67,8 +78,15 @@ func crown(tropical=false):
 	for i in 6:
 		var p=UP*(.35+.09*sin(2.*i))+Vector3(cos(i*2.4),0,sin(i*2.4))*.149
 		if i==5: p=UP*.56
-		var r=.18 if tropical else .146
+		var r=.166 if tropical else .139
 		loft(p,[[-.10,.035,1],[-.043,r,.69],[.06,r,.94],[.139,r*.57,1.11],[.16,0.,1.17]],c.lightened(rng.randf()*.13),7,.26,i)
+		for j in 8:
+			var d=X.rotated(UP,j*2.4+i*.83)
+			var pt=p+d*r*.82+UP*rng.randf_range(.051,.115)
+			var tangent=d.cross(UP)*.05
+			var leaf=(c.lightened(rng.randf()*.19))
+			tri(pt-tangent,pt+UP*.073,pt+d*.076,leaf)
+			tri(pt+d*.076,pt+UP*.073,pt+tangent,leaf.darkened(.07))
 	if tropical:
 		for i in 11:
 			var d=X.rotated(UP,i*2.4)
@@ -80,7 +98,7 @@ func crown(tropical=false):
 			tri(p,end,mid-tangent,Color("#417c36"))
 
 func grass(dry=false,reeds=false):
-	var c=Color("#cfac47") if dry else Color("#7a9934")
+	var c=Color("#ca9736") if dry else Color("#73982c")
 	for i in (22 if reeds else 14):
 		var p=Vector3(rng.randf_range(-.105,.105),-.024,rng.randf_range(-.105,.105))
 		var tilt=X.rotated(UP,i*2.4)

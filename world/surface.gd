@@ -9,6 +9,7 @@ var nx:int
 var nz:int
 var heights=PackedFloat32Array()
 var channel=PackedFloat32Array()
+var current=PackedFloat32Array()
 var colors=PackedColorArray()
 var mats=[]
 var texture:ImageTexture
@@ -32,6 +33,7 @@ func reveal(game,all=false):
 
 func draw_channels():
 	channel.resize(nx*nz)
+	current.resize(nx*nz)
 	for i in a.n:
 		var j=a.river[i]
 		if j<0: continue
@@ -48,9 +50,12 @@ func draw_channels():
 					if y<0 or y>=nz or x<0 or x>=nx: continue
 					var d=p.distance_to(Vector2(x,y)*STEP)
 					var k=y*nx+x
-					channel[k]=maxf(channel[k],1.0-smoothstep(.075,.365,d))
+					var strength=1.-smoothstep(.075,.365,d)
+					if strength>channel[k]:
+						channel[k]=strength
+						current[k]=fposmod((float(a.coast_steps[i])-t)*.2,1.)
 
-func generate(game,holder):
+func generate(game,holder,report=Callable()):
 	a=game.a
 	root=holder
 	nx=a.w*SX
@@ -69,6 +74,9 @@ func generate(game,holder):
 	heights.resize(nx*nz)
 	colors.resize(nx*nz)
 	for y in nz:
+		if report.is_valid() and y%20==0:
+			report.call(.06+.38*y/nz)
+			await root.get_tree().process_frame
 		var row=mini(y/SZ,a.h-2)
 		var bottom=float(y-row*SZ)/SZ
 		var odd=row&1
@@ -106,6 +114,9 @@ func generate(game,holder):
 	for iz in range(0,nz-1,120):
 		for ix in range(0,nx-1,140):
 			chunk(ix,iz,mini(141,nx-ix),mini(121,nz-iz),earth,sea)
+			if report.is_valid():
+				report.call(.44+.36*(float(iz)+120.*ix/nx)/nz)
+				await root.get_tree().process_frame
 
 func chunk(ox,oz,w,h,earth,sea):
 	var verts=PackedVector3Array()
@@ -126,7 +137,7 @@ func chunk(ox,oz,w,h,earth,sea):
 			var z=heights[maxi(0,k-nx)]-heights[mini(k+nx,heights.size()-1)]
 			norms.append(Vector3(l,.25,z).normalized())
 			pigment.append(colors[k])
-			depth.append(Color(clampf(.06-ht,0.,1.),0.,channel[k]))
+			depth.append(Color(clampf(.06-ht,0.,1.),.5+.5*cos(TAU*current[k]),channel[k],.5+.5*sin(TAU*current[k])))
 			if x+1<w and y+1<h:
 				var j=y*w+x
 				var tri=PackedInt32Array([j,j+1,j+w,j+1,j+w+1,j+w])
@@ -162,6 +173,7 @@ func point(p:Vector2,offset=0.0)->Vector3:
 
 func anchor(i:int)->Vector3:
 	var p=a.pos[i]
+	if a.biome[i]<=Atlas.REEF: return Vector3(p.x,.012,p.y)
 	if a.river[i]>=0:
 		var tangent=(a.pos[a.river[i]]-p).normalized().orthogonal()
 		var left=p+tangent*.39
