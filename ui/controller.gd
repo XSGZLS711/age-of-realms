@@ -53,6 +53,7 @@ func _process(dt):
 func choose(id,travel=true):
 	var ob=game.units.get(id,game.cities.get(id,{}))
 	if ob.is_empty() or ob.owner!=0: return
+	preview_target=-1
 	selected=id
 	tile=ob.p
 	trails=game.range_of(id)
@@ -62,7 +63,7 @@ func choose(id,travel=true):
 func cycle(ready=false):
 	var list=[]
 	for u in game.units.values():
-		if u.owner==0 and (not ready or (u.ap>0 and not u.wait)): list.append(u.id)
+		if u.owner==0 and (not ready or (u.ap>0 and not u.wait and u.route.is_empty())): list.append(u.id)
 	if list.size(): choose(list[(list.find(selected)+1)%list.size()])
 	else: toast(tr2("没有可行动的队伍","No available parties"))
 
@@ -113,7 +114,16 @@ func begin(path=""):
 func end_turn():
 	if not game.advance(): return
 	refresh_view()
-	if game.units.has(selected): tile=game.units[selected].p
+	if game.units.has(selected):
+		tile=game.units[selected].p
+		if game.last_runs.has(selected): stage.look(tile)
+	for id in game.last_runs:
+		var steps=game.last_runs[id]
+		if stage.models.party_nodes.has(id): stage.models.march(id,steps)
+	if game.last_runs.size():
+		moving=true
+		await get_tree().create_timer(.21*longest_run()).timeout
+		moving=false
 	save_slot(autosave)
 	if game.results.size() and not game.continued:
 		show_panel("finish")
@@ -126,16 +136,26 @@ func end_turn():
 		if e[1] in ["tech","civic"]: sound="learn"
 	audio.cue(sound)
 
+func longest_run():
+	var n=1
+	for path in game.last_runs.values(): n=maxi(n,path.size()-1)
+	return n
+
 func go(i):
 	if not game.units.has(selected) or i==tile: return
-	var route=game.move(0,selected,i)
+	var route=game.move(0,selected,i) if trails.has(i) else game.order_route(0,selected,i)
 	if route.is_empty():
-		toast(tr2("请选择高亮范围内的可通行地块","Choose a reachable tile within the outline"))
+		toast(tr2("请选择已探索且可达的地块，远洋需要测绘","Choose a charted route. Oceans require Cartography."))
+		return
+	tile=game.units[selected].p
+	if route.size()==1:
+		toast(tr2("路线已保存，下一回合启程","Order saved for the next turn"))
+		refresh_view()
 		return
 	moving=true
-	tile=i
 	audio.cue("walk")
-	stage.look(i)
+	stage.look(tile)
+	stage.land.reveal(game)
 	await stage.models.march(selected,route).finished
 	refresh_view()
 	moving=false
@@ -193,6 +213,9 @@ func order(key):
 			audio.music("harbor")
 		"continue":
 			game.continued=true
+			game.resume_orders()
+			refresh_view()
+			if game.units.has(selected): tile=game.units[selected].p
 			show_panel("")
 			save_slot(autosave)
 		"turn": end_turn()
@@ -222,8 +245,13 @@ func order(key):
 		"focus":
 			game.focus(0,selected)
 			refresh_view()
+		"halt":
+			if game.halt(0,selected):
+				refresh_view()
+				toast(tr2("已取消路线","Route cancelled"))
 		"wait":
 			if game.units.has(selected):
+				game.halt(0,selected)
 				game.units[selected].wait=true
 				cycle(true)
 		"scout":
@@ -267,6 +295,7 @@ func key_input(e):
 		KEY_ENTER,KEY_KP_ENTER: order("turn")
 		KEY_TAB: order("next")
 		KEY_B: order("found")
+		KEY_X: order("halt")
 		KEY_G: order("grid")
 		KEY_V: order("resources")
 		KEY_H: order("home")

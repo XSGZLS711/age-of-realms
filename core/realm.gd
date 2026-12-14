@@ -1,6 +1,7 @@
 extends RefCounted
 const Atlas=preload("res://core/atlas.gd")
-const RULES=1
+const March=preload("res://core/march.gd")
+const RULES=2
 const LIMIT=60
 const COST=[18,24,28,32,14,38,36]
 const LABELS=[["粮仓","Granary"],["工坊","Workshop"],["市集","Market"],["学舍","School"],["探索队","Scouts"],["开拓者","Settlers"],["会馆","Guildhall"]]
@@ -21,9 +22,24 @@ var results=[]
 var continued=false
 var visible=[]
 var seen=[]
+var memory=[]
+var roads=PackedInt32Array()
+var claim=PackedInt32Array()
+var last_runs={}
+
+func prepare_maps():
+	roads.resize(a.n)
+	claim.resize(a.n)
+	roads.fill(0)
+	claim.fill(0)
+	memory.clear()
+	for side in a.starts.size():
+		memory.append({"road":roads.duplicate(),"town":claim.duplicate(),"pop":claim.duplicate(),"turn":claim.duplicate()})
+
 
 func start(opt:Dictionary):
 	a.build(opt)
+	prepare_maps()
 	for side in a.starts.size():
 		states.append({"gold":25,"science":0,"culture":0,"contacts":[],"count":0})
 		var mask=PackedByteArray()
@@ -39,7 +55,7 @@ func start(opt:Dictionary):
 	refresh()
 
 func spawn(side:int,p:int,k:int):
-	units[next_id]={"id":next_id,"owner":side,"p":p,"k":k,"ap":speed(side,k),"wait":false}
+	units[next_id]={"id":next_id,"owner":side,"p":p,"k":k,"ap":2*speed(side,k),"wait":false,"route":[]}
 	next_id+=1
 
 func level(value:int)->int:
@@ -59,13 +75,26 @@ func at(p:int,list:Dictionary):
 		if item.p==p: return item
 	return {}
 
+func observe(item):
+	var side=item.owner
+	var m=memory[side]
+	var radius=4 if item.get("k",4)==5 else 5
+	for j in a.radius(item.p,radius):
+		visible[side][j]=1
+		seen[side][j]=1
+		m.turn[j]=turn
+		m.town[j]=claim[j]
+		m.road[j]=roads[j]
+		if claim[j]>0:
+			var c=cities[claim[j]]
+			m.pop[j]=c.pop if j==c.p else 0
+
 func refresh():
 	for m in visible: m.fill(0)
-	for item in units.values()+cities.values():
-		var radius=5 if item.has("pop") else (5 if item.k==4 else 4)
-		for j in a.radius(item.p,radius):
-			visible[item.owner][j]=1
-			seen[item.owner][j]=1
+	for item in units.values()+cities.values(): observe(item)
+	contact()
+
+func contact():
 	for item in units.values()+cities.values():
 		for side in states.size():
 			if side!=item.owner and visible[side][item.p] and not states[side].contacts.has(item.owner):
@@ -76,32 +105,58 @@ func blocked(p,side):
 	var c=at(p,cities)
 	return not at(p,units).is_empty() or (not c.is_empty() and c.owner!=side)
 
-# Dijkstra's frontier is bounded by current movement points. Trail includes the origin.
 func range_of(id:int)->Dictionary:
 	if not units.has(id): return {}
+	return March.search(self,units[id])
+
+func route_to(id:int,p:int)->Array:
+	if not units.has(id) or p<0 or p>=a.n: return []
 	var u=units[id]
-	var frontier=[u.p]
-	var trails={u.p:[0,[u.p]]}
-	while not frontier.is_empty():
-		var p=frontier.pop_back()
-		for j in a.near[p]:
-			if not visible[u.owner][j] or not a.walk(j) or blocked(j,u.owner): continue
-			var cost=trails[p][0]+a.COST[a.biome[j]]
-			if cost>u.ap or (trails.has(j) and trails[j][0]<=cost): continue
-			trails[j]=[cost,trails[p][1]+[j]]
-			frontier.append(j)
-	return trails
+	if u.p==p or not seen[u.owner][p] or a.biome[p]==a.PEAK: return []
+	return March.search(self,u,p)
+
+func halt(side,id):
+	if not units.has(id) or units[id].owner!=side: return false
+	units[id].route=[]
+	units[id].wait=false
+	return true
+
+func proceed(u):
+	var path=[u.p]
+	while not u.route.is_empty():
+		var q=u.route[0]
+		var safe=a.near[u.p].has(q) and seen[u.owner][q] and not blocked(q,u.owner)
+		var cost=March.step(self,u.owner,u.p,q,true) if safe else 0
+		if cost==0:
+			u.route=[]
+			if u.owner==0: note("halt",u.k,q)
+			break
+		if u.ap<cost: break
+		u.ap-=cost
+		u.p=u.route.pop_front()
+		path.append(u.p)
+		observe(u)
+		contact()
+	if path.size()>1: refresh()
+	return path
+
+func order_route(side:int,id:int,p:int)->Array:
+	if not units.has(id) or units[id].owner!=side: return []
+	var path=route_to(id,p)
+	if path.size()<2: return []
+	var u=units[id]
+	u.wait=false
+	u.route=path.slice(1)
+	return proceed(u)
 
 func move(side:int,id:int,p:int)->Array:
 	if not units.has(id) or units[id].owner!=side or units[id].p==p: return []
 	var paths=range_of(id)
 	if not paths.has(p): return []
 	var u=units[id]
-	u.p=p
-	u.ap-=paths[p][0]
 	u.wait=false
-	refresh()
-	return paths[p][1]
+	u.route=paths[p][1].slice(1)
+	return proceed(u)
 
 func valid_site(p:int,side:int=-1):
 	if not a.walk(p) or a.biome[p]==a.MARSH: return false
@@ -113,7 +168,7 @@ func valid_site(p:int,side:int=-1):
 func found(side:int,id:int)->int:
 	if not units.has(id): return -1
 	var u=units[id]
-	if u.owner!=side or u.k!=5 or u.ap<1 or not valid_site(u.p): return -1
+	if u.owner!=side or u.k!=5 or u.ap<2 or not valid_site(u.p): return -1
 	var index=states[side].count
 	var c={"id":next_id,"owner":side,"p":u.p,"pop":1,"food":0,"work":0,"built":[],"queue":[0],"focus":0,"name":side if index==0 else 4+(index-1)%6,"number":index}
 	states[side].count+=1
@@ -294,16 +349,28 @@ func advance():
 			if level(s.culture)>prev: note("civic",level(s.culture)-1)
 	for c in cities.values(): settle(c)
 	for u in units.values():
-		u.ap=speed(u.owner,u.k)
+		u.ap=2*speed(u.owner,u.k)
 		u.wait=false
 	refresh()
 	if turn==LIMIT:
 		for side in states.size(): results.append(points(side))
 	turn+=1
+	last_runs.clear()
+	if results.is_empty() or continued: resume_orders()
+	refresh()
 	return true
 
+func resume_orders():
+	for u in units.values():
+		if u.route.is_empty(): continue
+		var path=proceed(u)
+		if path.size()>1: last_runs[u.id]=path
+		if u.route.is_empty() and u.owner==0 and path.size()>1 and not (events.size() and events[0][0]==turn and events[0][1]=="halt"):
+			note("arrive",u.k,u.p)
+
+
 func snapshot():
-	return {"version":RULES,"map":a.config,"turn":turn,"next":next_id,"states":states,"units":units,"cities":cities,"seen":seen,"events":events,"results":results,"continued":continued}
+	return {"version":RULES,"memory":memory,"roads":roads,"map":a.config,"turn":turn,"next":next_id,"states":states,"units":units,"cities":cities,"seen":seen,"events":events,"results":results,"continued":continued}
 
 func save_game(file:String)->bool:
 	var f=FileAccess.open(file+".tmp",FileAccess.WRITE)
@@ -329,8 +396,13 @@ func restore(file:String)->bool:
 	var data=f.get_buffer(size)
 	if f.get_pascal_string()!=data.hex_encode().sha256_text(): return false
 	var s=bytes_to_var(data)
-	if not (s is Dictionary) or s.get("version",0)!=RULES: return false
+	if not (s is Dictionary) or s.get("version",0) not in [1,RULES]: return false
+	for key in ["map","states","units","cities","turn","next","seen","events","results","continued"]:
+		if not s.has(key): return false
+	if not s.map is Dictionary or not s.map.get("width") in [60,72] or not s.map.get("height") in [40,48]: return false
+	if s.version==2 and (not s.has("memory") or not s.has("roads")): return false
 	a.build(s.map)
+	prepare_maps()
 	turn=s.turn
 	next_id=s.next
 	units=s.units
@@ -340,6 +412,13 @@ func restore(file:String)->bool:
 	seen=s.seen
 	results=s.results
 	continued=s.continued
+	if s.version==1:
+		for u in units.values():
+			u.route=[]
+			u.ap*=2
+	else:
+		roads=s.roads
+		memory=s.memory
 	visible=seen.duplicate(true)
 	for i in seen.size(): visible[i]=seen[i].duplicate()
 	refresh()

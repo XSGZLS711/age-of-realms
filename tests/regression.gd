@@ -25,7 +25,7 @@ func _init():
 		if other.results.size(): other.continued=true
 		other.advance()
 		for u in other.units.values():
-			assert(other.a.walk(u.p))
+			assert(other.a.walk(u.p) or other.a.biome[u.p]==other.a.REEF or (other.a.biome[u.p]==other.a.SEA and other.states[u.owner].science>=45))
 			assert(other.visible[u.owner][u.p])
 		for town in other.cities.values():
 			assert(town.pop>0 and town.pop<=other.housing(town))

@@ -18,8 +18,8 @@ func _init():
 		var paid=0
 		for i in range(1,trail.size()):
 			assert(game.a.distance(trail[i-1],trail[i])==1)
-			paid+=game.a.COST[game.a.biome[trail[i]]]
-		assert(game.units[2].ap==4-paid)
+			paid+=game.March.step(game,0,trail[i-1],trail[i],true)
+		assert(game.units[2].ap==8-paid)
 		for t in 60:
 			assert(game.advance())
 			if t==14:

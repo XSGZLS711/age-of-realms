@@ -142,6 +142,7 @@ func sync():
 
 func march(id,route):
 	var node=party_nodes[id]
+	node.position=terrain.anchor(route[0])
 	var tween=create_tween()
 	for i in range(1,route.size()):
 		var start=terrain.anchor(route[i-1])
