@@ -40,7 +40,7 @@ func prepare():
 	if DisplayServer.get_name()!="headless":
 		font.font_names=PackedStringArray(["PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Arial"])
 		title_font.font_names=PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","Georgia","Times New Roman"])
-	for key in ["copper","amber","fish","food","work","gold","tech","civic","flag","town","eye","map","trophy","gates","book","save","load","arrow","grid","list","dice","close"]:
+	for key in ["copper","amber","fish","food","work","gold","tech","civic","flag","town","eye","map","trophy","gates","book","save","load","arrow","grid","list","dice","close","labor","lock","route","sail","claim"]:
 		icons[key]=load("res://assets/icons/"+key+".svg")
 	add_child(audio)
 	audio.music("harbor")
@@ -155,7 +155,7 @@ func menu():
 		var enabled=i!=1 or saved
 		button(Rect2(x-151,y+250+i*61,302,48),["new","resume","load","prefs","quit"][i],names[i],["flag","arrow","book","work","close"][i],i==0,enabled,tr2("尚无自动存档","No autosave") if not enabled else "",20)
 	button(Rect2(size.x-168,44,122,39),"lang",tr2("English","简体中文"))
-	text_at(52,size.y-50,340,"0.1.0    /    "+tr2("初航","First Light"),15,MUTED)
+	text_at(52,size.y-50,340,"0.2.0    /    "+tr2("探索与疆域","Frontiers"),15,MUTED)
 	text_at(size.x-490,size.y-50,434,tr2("曦港   ·   澄湾盟","DAWNHAVEN    /    TIDE LEAGUE"),16,IVORY,2,true)
 
 func new_world():

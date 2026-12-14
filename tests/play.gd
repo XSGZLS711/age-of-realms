@@ -8,7 +8,8 @@ func frame(name):
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var image=get_viewport().get_texture().get_image()
-		var root=ProjectSettings.globalize_path("res://").get_base_dir().path_join("../work/")
+		var root=ProjectSettings.globalize_path("res://").get_base_dir().path_join("../work/v2/")
+		DirAccess.make_dir_recursive_absolute(root)
 		var error=image.save_png(root+name+".png")
 		print(name," capture ",error," fps ",Engine.get_frames_per_second())
 	print(name," page ",view.page," layer ",view.overlays," hits ",view.hits.size())
@@ -25,6 +26,27 @@ func click(key):
 			return
 	push_error("No enabled button: "+key)
 
+func ready_world():
+	for i in 900:
+		await get_tree().process_frame
+		if view.page=="play": return
+	assert(false,"Loading timed out")
+
+func idle():
+	while view.moving: await get_tree().process_frame
+	await get_tree().process_frame
+
+func focus_tile(p):
+	return view.stage.cam.unproject_position(view.stage.land.point(view.game.a.pos[p]))
+
+func pointer(p,button=MOUSE_BUTTON_LEFT):
+	for state in [true,false]:
+		var e=InputEventMouseButton.new()
+		e.position=focus_tile(p)
+		e.button_index=button
+		e.pressed=state
+		view._input(e)
+
 func run(hud):
 	view=hud
 	headless=DisplayServer.get_name()=="headless"
@@ -34,14 +56,29 @@ func run(hud):
 	click("new")
 	await frame("Setup")
 	click("start")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await ready_world()
 	await frame("Explore")
 	assert(view.page=="play")
 	click("found")
 	await frame("City")
 	assert(view.game.cities.size()==1)
+	click("land")
+	await frame("Survey")
+	assert(view.managing)
+	var town=view.game.cities[view.selected]
+	for id in [861,920]:
+		click("plot"+str(id))
+		await get_tree().process_frame
+		if id==920:
+			click("claim")
+			await get_tree().process_frame
+		click("pave")
+		await get_tree().process_frame
+	click("lock")
+	assert(town.locks==[920] and view.game.roads[920]==1 and view.game.states[0].gold==5)
+	await frame("Territory")
+	click("land")
+	await get_tree().process_frame
 	click("production")
 	await frame("Build")
 	click("add1")
@@ -49,8 +86,25 @@ func run(hud):
 	click("close")
 	await get_tree().process_frame
 	view.order("next")
+	view.stage.look(863,true)
+	await get_tree().process_frame
+	assert(view.stage.pick(focus_tile(986))==986)
+	pointer(986,MOUSE_BUTTON_RIGHT)
+	await idle()
+	assert(view.game.units[2].route==[986])
+	await frame("Voyage")
+	click("halt")
+	assert(view.game.units[2].route.is_empty())
+	view.go(986)
+	await idle()
+	assert(view.game.units[2].route==[986])
+	view.order("turn")
+	await idle()
+	assert(view.game.units[2].p==986 and view.game.units[2].route.is_empty())
+	view.stage.zoom=5.6
+	await frame("Sail")
 	view.order("scout")
-	while view.moving: await get_tree().process_frame
+	await idle()
 	view.order("grid")
 	view.order("rotate")
 	view.stage.zoom=14.
@@ -62,7 +116,7 @@ func run(hud):
 	view.order("study")
 	await frame("Research")
 	view.order("close")
-	for i in 12:
+	for i in 11:
 		view.order("turn")
 		await get_tree().process_frame
 	view.order("home")
@@ -70,9 +124,7 @@ func run(hud):
 	var before=view.game.snapshot().duplicate(true)
 	view.order("turn")
 	view.order("restore")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await ready_world()
 	assert(before==view.game.snapshot())
 	view.stage.zoom=8.
 	if not headless: get_window().size=Vector2i(1160,660)
@@ -93,5 +145,5 @@ func run(hud):
 		view.order("home")
 		view.stage.zoom=6.8
 		await frame("Town")
-	print("PASS campaign UI, move, found, queue, turn, restore, score and extended play")
+	print("PASS campaign UI, property, road, labor, right-click sailing, halt & resume, queue, restore, score & turn ",view.game.turn)
 	get_tree().quit()

@@ -53,6 +53,7 @@ func _process(dt):
 func choose(id,travel=true):
 	var ob=game.units.get(id,game.cities.get(id,{}))
 	if ob.is_empty() or ob.owner!=0: return
+	managing=false
 	preview_target=-1
 	selected=id
 	tile=ob.p
@@ -164,6 +165,9 @@ func order(key):
 	if moving or page=="loading": return
 	last_motion=time
 	if key!="seed": editing=false
+	if key.begins_with("plot") and managing:
+		parcel=int(key.substr(4))
+		return
 	if key.begins_with("obj"):
 		choose(int(key.substr(3)))
 		return
@@ -226,6 +230,26 @@ func order(key):
 				audio.cue("city")
 				refresh_view()
 			else: toast(tr2("请检查国库和部署空间","Check gold and deployment space"))
+		"land":
+			if game.cities.has(selected):
+				managing=not managing
+				if managing:
+					var town=game.cities[selected]
+					var worked=game.workforce(town)
+					parcel=worked[0] if worked.size() else town.p
+					stage.look(town.p)
+					stage.zoom=clampf(stage.zoom,10.8,13.)
+		"pave","claim","lock":
+			if not managing or not game.cities.has(selected): return
+			var ok=false
+			match key:
+				"pave": ok=Land.pave(game,0,selected,parcel)
+				"claim": ok=Land.annex(game,0,selected,parcel)
+				"lock": ok=Land.assign(game,0,selected,parcel)
+			if ok:
+				refresh_view()
+				if key!="lock": audio.cue("city")
+			else: toast(tr2("请检查地块条件、市民和金币","Check the plot, workers and treasury"))
 		"rotate": stage.yaw+=PI/3.
 		"home":
 			for c in game.cities.values():
@@ -275,6 +299,7 @@ func key_input(e):
 	if e.keycode==KEY_ESCAPE:
 		if overlays=="finish": return
 		if overlays!="": show_panel("")
+		elif managing and page=="play": managing=false
 		elif editing: editing=false
 		elif page=="setup": order("back")
 		elif page=="play": show_panel("prefs")
@@ -294,6 +319,7 @@ func key_input(e):
 	match e.keycode:
 		KEY_ENTER,KEY_KP_ENTER: order("turn")
 		KEY_TAB: order("next")
+		KEY_L: order("land")
 		KEY_B: order("found")
 		KEY_X: order("halt")
 		KEY_G: order("grid")
@@ -308,6 +334,11 @@ func key_input(e):
 func tap_map(p,move_click):
 	var i=stage.pick(p)
 	if i<0: return
+	if managing:
+		if game.a.distance(game.cities[selected].p,i)<=5: parcel=i
+		else: toast(tr2("请点选城心五格内的地块","Choose a tile within five steps of town"))
+		last_motion=time
+		return
 	if move_click:
 		go(i)
 		return

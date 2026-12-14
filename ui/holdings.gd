@@ -1,0 +1,208 @@
+extends "res://ui/skin.gd"
+const Game=preload("res://core/realm.gd")
+const Stage=preload("res://world/stage.gd")
+const CRESTS=[Color("#105371"),Color("#9e412c"),Color("#316441"),Color("#af742b")]
+const PROJECTS=[["粮食 +2，住房 +3","Food +2, housing +3"],["每回合生产力 +3","Production +3 per turn"],["每回合金币 +4","Gold +4 per turn"],["每回合科技 +4","Science +4 per turn"],["探索未知区域，基础移动力 4","Reveal new lands, base movement 4"],["建立新城，完成时消耗 1 人口","Found a town, costs one citizen on completion"],["每回合文化 +3","Culture +3 per turn"]]
+const STUDY=[[["远洋通行，探索队移动力 +1","Ocean travel, scout speed +1"],["住房 +1","Housing +1"],["生产力 +1","Production +1"],["住房 +2","Housing +2"],["金币 +1","Gold +1"]],[["文化 +1","Culture +1"],["金币 +1","Gold +1"],["金币 +1","Gold +1"],["生产力 +1","Production +1"],["科技 +1","Science +1"]]]
+var game
+var stage
+var selected=-1
+var tile=-1
+var trails={}
+var hover=-1
+var map_image
+var moving=false
+var inc=[]
+var resources=false
+var preview_target=-1
+var preview=[]
+
+func movement(ticks):
+	return str(ticks/2)+(".5" if ticks%2 else "")
+
+func route_marks(u):
+	var target=hover if overlays=="" and hover>=0 and hover!=u.p and (u.route.is_empty() or Input.is_key_pressed(KEY_SHIFT)) else -1
+	if preview_target!=target:
+		preview_target=target
+		preview=trails[target][1] if trails.has(target) else game.route_to(u.id,target)
+	var path=preview if target>=0 and preview.size()>1 else [u.p]+u.route
+	if path.size()<2: return
+	var stops=game.March.stops(game,u,path)
+	var cam=stage.cam
+	for j in range(1,path.size()):
+		var p=cam.unproject_position(stage.land.anchor(path[j-1]))
+		var q=cam.unproject_position(stage.land.anchor(path[j]))
+		draw_line(p,q,Color("#0719298f"),5.,true)
+		draw_dashed_line(p,q,IVORY if trails.has(path[j]) else GOLD,2.6,7.,true,true)
+	for n in stops:
+		var pt=cam.unproject_position(stage.land.anchor(stops[n]))
+		draw_circle(pt,13,NAVY,true,-1,true)
+		draw_arc(pt,13,0.,TAU,30,GOLD,1.7,true)
+		center(pt.x,pt.y,25,n,15,IVORY)
+
+
+func place(c):
+	return Game.TOWNS[c.name][lang]+(str(c.number) if c.number>6 else "")
+
+func fmt(n):
+	return ("+" if n>=0 else "")+str(n)
+
+func generate_mini():
+	var a=game.a
+	var image=Image.create(a.w,a.h,false,Image.FORMAT_RGB8)
+	for i in a.n:
+		var b=a.biome[i]
+		var color=Color(stage.land.PALETTE[b])
+		if b==0: color=Color("#164260")
+		if b==1: color=Color("#408892")
+		if b==6: color=Color("#d6d3c7")
+		var tid=game.memory[0].town[i]
+		if tid: color=color.lerp(BORDERS[game.cities[tid].owner],.65)
+		if not game.visible[0][i]: color=color.darkened(.33)
+		if not game.seen[0][i]: color=Color("#887750")
+		image.set_pixel(i%a.w,i/a.w,color)
+	map_image=ImageTexture.create_from_image(image)
+
+func refresh_view():
+	preview_target=-1
+	stage.models.sync()
+	trace_edges()
+	generate_mini()
+	inc=game.totals(0)
+	trails=game.range_of(selected)
+	queue_redraw()
+
+func hexagon(i,scale_factor=1.):
+	var pts=PackedVector2Array()
+	for j in 6:
+		var p=game.a.pos[i]+Vector2.from_angle((j+.5)*PI/3.)*scale_factor
+		var q=game.a.pos[i]+Vector2.from_angle((j+1.5)*PI/3.)*scale_factor
+		for k in 4:
+			pts.append(stage.cam.unproject_position(stage.land.point(p.lerp(q,k*.25),.037)))
+	pts.append(pts[0])
+	return pts
+
+func marque(i,tint,width=1.8,f=.96):
+	if i<0 or not game.seen[0][i]: return
+	var points=hexagon(i,f)
+	draw_polyline(points,Color(.07,.11,.15,.47),width+2.,true)
+	draw_polyline(points,tint,width,true)
+
+const Land=preload("res://core/province.gd")
+const BORDERS=[Color("#89f6ea"),Color("#ff937c"),Color("#b6ea8b"),Color("#ffe381")]
+var managing=false
+var parcel=-1
+var boundaries=[]
+
+func trace_edges():
+	boundaries.clear()
+	var a=game.a
+	var owners=game.memory[0].town
+	for p in a.n:
+		if owners[p]==0: continue
+		var side=game.cities[owners[p]].owner
+		for k in 6:
+			var q=a.closest(a.pos[p]+Vector2.from_angle((k+1)*PI/3.)*a.DX)
+			if q>=0 and owners[q] and game.cities[owners[q]].owner==side: continue
+			var s=a.pos[p]+Vector2.from_angle((k+.5)*PI/3.)
+			var t=a.pos[p]+Vector2.from_angle((k+1.5)*PI/3.)
+			var curve=PackedVector3Array()
+			for j in 7: curve.append(stage.land.point(s.lerp(t,float(j)/6),.037))
+			boundaries.append([side,curve,game.visible[0][p]])
+
+func borders():
+	var viewport=Rect2(Vector2.ZERO,size).grow(240)
+	for edge in boundaries:
+		var pts=PackedVector2Array()
+		if not viewport.has_point(stage.cam.unproject_position(edge[1][0])): continue
+		for v in edge[1]: pts.append(stage.cam.unproject_position(v))
+		var opacity=1. if edge[2] else .55
+		draw_polyline(pts,Color("#0b2029",.48*opacity),6.5,true)
+		draw_polyline(pts,Color(CRESTS[edge[0]],opacity),5.,true)
+		draw_polyline(pts,Color(BORDERS[edge[0]],opacity),2.,true)
+
+func land_symbols():
+	var a=game.a
+	var c=game.cities[selected]
+	var labor=game.workforce(c)
+	for i in a.radius(c.p,5):
+		var pos=stage.cam.unproject_position(stage.land.anchor(i))
+		var taken=c.plots.has(i)
+		var key=""
+		var color=MUTED
+		if i==c.p: continue
+		if i==parcel: marque(i,GOLD,3.,.89)
+		if taken:
+			key="lock" if c.locks.has(i) else "labor"
+			color=GOLD if c.locks.has(i) else (SEA if labor.has(i) else MUTED)
+		elif Land.border(game,c,i):
+			key="claim"
+			color=GOLD
+		elif Land.can_pave(game,c,i) or game.roads[i]==1:
+			key="route"
+			color=SEA if game.roads[i] else IVORY
+		if key=="": continue
+		var r=18. if taken else 14.
+		var hot=i==parcel or i==hover or pos.distance_to(mouse)<r
+		draw_circle(pos,r+2,Color("#061a29af"),true,-1,true)
+		draw_circle(pos,r,TEAL if hot or labor.has(i) else SHADE,true,-1,true)
+		draw_arc(pos,r,0.,TAU,28,IVORY if hot else color,1.7,true)
+		icon(key,pos,r*1.33,color)
+		if taken and game.roads[i]:
+			draw_circle(pos+Vector2(13,13),10,NAVY,true,-1,true)
+			icon("route",pos+Vector2(13,13),15,GOLD)
+		if taken and stage.cam.size<14.:
+			var out=a.income(i)
+			var width=0
+			for n in 3:
+				if out[n]: width+=34
+			var x=pos.x-width*.5
+			plane(Rect2(x-4,pos.y+22,width+8,24),SHADE,LINE)
+			for n in 3:
+				if not out[n]: continue
+				icon(SIGNS[n],Vector2(x+8,pos.y+34),16,TINTS[n])
+				center(x+25,pos.y+34,16,out[n],14,IVORY)
+				x+=34
+		hit(Rect2(pos-Vector2.ONE*r,Vector2.ONE*r*2),"plot"+str(i),a.NAMES[a.biome[i]][lang]+tr2("   ·   查看地块","   ·   Inspect plot"))
+
+func estate_panel():
+	var c=game.cities[selected]
+	var a=game.a
+	var p=parcel
+	var x=size.x-327
+	var y=87
+	var box=Rect2(x,y,305,470)
+	plane(box,NAVY,GOLD,true)
+	hit(box,"panel")
+	x+=22
+	icon("claim",Vector2(x+14,y+35),29,GOLD)
+	text_at(x+39,y+35,225,place(c)+tr2("   ·   城市辖地","   ·   Territory"),23,GOLD,0,true)
+	divider(x,y+65,261)
+	text_at(x,y+90,148,tr2("市民  %d / %d","Labor  %d / %d")%[game.workforce(c).size(),c.pop],17)
+	text_at(x+135,y+90,125,tr2("锁定  %d","Pinned  %d")%c.locks.size(),16,SEA,2)
+	var need=Land.threshold(game,c)
+	text_at(x,y+121,255,tr2("边界扩张    %d / %d  文化","Expansion    %d / %d  culture")%[c.influence,need],16,TINTS[4])
+	bar(x,y+138,261,float(c.influence)/need,TINTS[4])
+	var trade=game.linked.get(c.id,0)
+	icon("route",Vector2(x+12,y+168),21,SEA)
+	text_at(x+32,y+168,230,tr2("贸易通路   +1 产能   +2 金","Trade   +1 work   +2 gold") if trade else tr2("连通两城可开通贸易","Join two towns to trade"),16,SEA)
+	rule(x,y+192,261)
+	var title=a.NAMES[a.biome[p]][lang]
+	if a.goods[p]: title+="   ·   "+a.GOODS[a.goods[p]][lang]
+	text_at(x,y+220,174,title,19,IVORY,0,true)
+	var status=tr2("工作中","Working") if game.workforce(c).has(p) else tr2("闲置","Idle")
+	if not c.plots.has(p): status=tr2("城心","Center") if p==c.p else (tr2("区外","Outside") if game.claim[p] else tr2("无主","Unclaimed"))
+	text_at(x+173,y+220,86,status,15,GOLD,2)
+	var value=a.income(p)
+	for k in 3:
+		icon(SIGNS[k],Vector2(x+14+k*88,y+255),22,TINTS[k])
+		text_at(x+32+k*88,y+255,40,fmt(value[k]),17)
+	var pinned=c.locks.has(p)
+	var owned=c.plots.has(p)
+	var gold=game.states[0].gold
+	if owned:
+		button(Rect2(x,y+283,261,43),"lock",tr2("解除锁定","Unpin worker") if pinned else tr2("锁定市民","Pin worker"),"lock",true,pinned or c.locks.size()<c.pop,tr2("优先在本地块工作。人口不足时请先解锁其他地块","Keep this plot staffed. Unpin another if all workers are assigned."),17)
+	else:
+		button(Rect2(x,y+283,261,43),"claim",tr2("纳入辖地    12 金","Annex plot    12 gold"),"claim",true,Land.border(game,c,p) and gold>=Land.ANNEX,tr2("可购买紧邻辖地、距城心两格内的无主地","Annex adjacent unclaimed land within two tiles"),17)
+	button(Rect2(x,y+337,261,43),"pave",tr2("道路已建成","Road built") if game.roads[p] else tr2("修建道路    4 金","Lay road    4 gold"),"route",false,Land.can_pave(game,c,p) and gold>=Land.PAVE,tr2("从城心延伸至五格内的己方或无主陆地。每步 0.5 移动力","Extend a road up to five tiles from town. Each step costs 0.5."),17)
+	button(Rect2(x,y+404,261,42),"land",tr2("完成规划   L","Done   L"),"close")

@@ -1,95 +1,12 @@
-extends "res://ui/skin.gd"
-const Game=preload("res://core/realm.gd")
-const Stage=preload("res://world/stage.gd")
-const CRESTS=[Color("#105371"),Color("#9e412c"),Color("#316441"),Color("#af742b")]
-const PROJECTS=[["粮食 +2，住房 +3","Food +2, housing +3"],["每回合生产力 +3","Production +3 per turn"],["每回合金币 +4","Gold +4 per turn"],["每回合科技 +4","Science +4 per turn"],["探索未知区域，基础移动力 4","Reveal new lands, base movement 4"],["建立新城，完成时消耗 1 人口","Found a town, costs one citizen on completion"],["每回合文化 +3","Culture +3 per turn"]]
-const STUDY=[[["远洋通行，探索队移动力 +1","Ocean travel, scout speed +1"],["住房 +1","Housing +1"],["生产力 +1","Production +1"],["住房 +2","Housing +2"],["金币 +1","Gold +1"]],[["文化 +1","Culture +1"],["金币 +1","Gold +1"],["金币 +1","Gold +1"],["生产力 +1","Production +1"],["科技 +1","Science +1"]]]
-var game
-var stage
-var selected=-1
-var tile=-1
-var trails={}
-var hover=-1
-var map_image
-var moving=false
-var inc=[]
-var resources=false
-var preview_target=-1
-var preview=[]
-
-func movement(ticks):
-	return str(ticks/2)+(".5" if ticks%2 else "")
-
-func route_marks(u):
-	var target=hover if overlays=="" and hover>=0 and hover!=u.p else -1
-	if preview_target!=target:
-		preview_target=target
-		preview=trails[target][1] if trails.has(target) else game.route_to(u.id,target)
-	var path=preview if target>=0 and preview.size()>1 else [u.p]+u.route
-	if path.size()<2: return
-	var stops=game.March.stops(game,u,path)
-	var cam=stage.cam
-	for j in range(1,path.size()):
-		var p=cam.unproject_position(stage.land.anchor(path[j-1]))
-		var q=cam.unproject_position(stage.land.anchor(path[j]))
-		draw_line(p,q,Color("#0719298f"),5.,true)
-		draw_dashed_line(p,q,IVORY if trails.has(path[j]) else GOLD,2.6,7.,true,true)
-	for n in stops:
-		var pt=cam.unproject_position(stage.land.anchor(stops[n]))
-		draw_circle(pt,13,NAVY,true,-1,true)
-		draw_arc(pt,13,0.,TAU,30,GOLD,1.7,true)
-		center(pt.x,pt.y,25,n,15,IVORY)
-
-
-func place(c):
-	return Game.TOWNS[c.name][lang]+(str(c.number) if c.number>6 else "")
-
-func fmt(n):
-	return ("+" if n>=0 else "")+str(n)
-
-func generate_mini():
-	var a=game.a
-	var image=Image.create(a.w,a.h,false,Image.FORMAT_RGB8)
-	for i in a.n:
-		var b=a.biome[i]
-		var color=Color(stage.land.PALETTE[b])
-		if b==0: color=Color("#164260")
-		if b==1: color=Color("#408892")
-		if b==6: color=Color("#d6d3c7")
-		if not game.visible[0][i]: color=color.darkened(.33)
-		if not game.seen[0][i]: color=Color("#887750")
-		image.set_pixel(i%a.w,i/a.w,color)
-	map_image=ImageTexture.create_from_image(image)
-
-func refresh_view():
-	preview_target=-1
-	stage.models.sync()
-	generate_mini()
-	inc=game.totals(0)
-	trails=game.range_of(selected)
-	queue_redraw()
-
-func hexagon(i,scale_factor=1.):
-	var pts=PackedVector2Array()
-	for j in 6:
-		var p=game.a.pos[i]+Vector2.from_angle((j+.5)*PI/3.)*scale_factor
-		var q=game.a.pos[i]+Vector2.from_angle((j+1.5)*PI/3.)*scale_factor
-		for k in 4:
-			pts.append(stage.cam.unproject_position(stage.land.point(p.lerp(q,k*.25),.037)))
-	pts.append(pts[0])
-	return pts
-
-func marque(i,tint,width=1.8,f=.96):
-	if i<0 or not game.seen[0][i]: return
-	var points=hexagon(i,f)
-	draw_polyline(points,Color(.07,.11,.15,.47),width+2.,true)
-	draw_polyline(points,tint,width,true)
+extends "res://ui/holdings.gd"
 
 func on_map():
 	var a=game.a
 	var camera=stage.cam
-	var occupied={}
-	if resources:
+	var occupied=[]
+	borders()
+	if managing: land_symbols()
+	if resources and not managing:
 		for i in a.n:
 			if not a.goods[i] or not game.seen[0][i]: continue
 			var p=camera.unproject_position(stage.land.anchor(i))+Vector2(0,13)
@@ -118,28 +35,42 @@ func on_map():
 		if game.units.has(selected): route_marks(game.units[selected])
 		if selected>=0: marque(tile,Color("#ffe38b"),3.2,.92)
 		elif tile>=0: marque(tile,GOLD)
+	if managing: return
 	for c in game.cities.values():
-		if not game.visible[0][c.p]: continue
+		if game.memory[0].pop[c.p]<1: continue
+		var live=game.visible[0][c.p]
 		var pos=camera.unproject_position(stage.land.anchor(c.p)+Vector3.UP*.81)
 		var w=158 if lang else 125
 		var r=Rect2(pos.x-w*.5,pos.y-33,w,34)
-		plane(r,CRESTS[c.owner],GOLD)
+		if not Rect2(Vector2.ZERO,size).intersects(r): continue
+		if r.position.x<260 and r.position.y<227 and r.end.y>64:
+			r.position.x=minf(268.,r.end.x+64.)
+		elif r.end.x>size.x-266 and r.position.y<250 and r.end.y>64:
+			r.position.y=252.
+		for zone in occupied:
+			if zone.intersects(r): r.position.y=zone.position.y-38
+		occupied.append(r)
+		pos.y=r.end.y-1
+		plane(r,CRESTS[c.owner] if live else SHADE,GOLD if live else MUTED)
 		icon("town",r.position+Vector2(19,16),22)
 		text_at(r.position.x+37,pos.y-17,w-65,place(c),17)
-		center(r.end.x-16,pos.y-17,22,c.pop,16,GOLD)
-		if c.queue.size(): bar(r.position.x+6,r.end.y-3,w-12,float(c.work)/game.COST[c.queue[0]],GOLD)
+		center(r.end.x-16,pos.y-17,22,game.memory[0].pop[c.p],16,GOLD)
+		if live and c.owner==0 and c.queue.size(): bar(r.position.x+6,r.end.y-3,w-12,float(c.work)/game.COST[c.queue[0]],GOLD)
 		hit(r,"obj"+str(c.id),game.FACTIONS[c.owner][lang]+" · "+place(c),c.owner==0)
-		occupied[c.p]=true
+
 	for u in game.units.values():
 		if not game.visible[0][u.p]: continue
 		var p=camera.unproject_position(stage.models.party_nodes[u.id].position+Vector3.UP*.75)-Vector2(0,22)
-		if occupied.has(u.p): p+=Vector2(0,48)
+		for zone in occupied:
+			if zone.grow(23).has_point(p): p.y=zone.end.y+26
+		occupied.append(Rect2(p-Vector2(21,21),Vector2(42,42)))
 		var s=23 if selected==u.id else 19
+		if a.biome[u.p]<=a.REEF: p.y-=16.
 		draw_circle(p+Vector2(0,2),s+2,Color("#0c1b28aa"),true,-1,true)
 		draw_circle(p,s,CRESTS[u.owner] if u.ap>0 and not u.wait else SHADE,true,-1,true)
 		draw_arc(p,s,0.,TAU,44,IVORY if u.id==selected else GOLD,2.,true)
 		if selected==u.id: draw_arc(p,s+5.+sin(time*3.),0.,TAU,44,GOLD,1.,true)
-		icon("flag" if u.k==5 else "eye",p,25,IVORY)
+		icon("sail" if a.biome[u.p]<=a.REEF else ("flag" if u.k==5 else "eye"),p,25,IVORY)
 		hit(Rect2(p-Vector2.ONE*s,Vector2.ONE*2*s),"obj"+str(u.id),game.FACTIONS[u.owner][lang]+" · "+game.LABELS[u.k][lang],u.owner==0)
 
 func minimap():
@@ -148,7 +79,7 @@ func minimap():
 	draw_texture_rect(map_image,mini,false)
 	var a=game.a
 	for c in game.cities.values()+game.units.values():
-		if not game.visible[0][c.p]: continue
+		if not game.visible[0][c.p] and not (c.has("pop") and game.memory[0].pop[c.p]): continue
 		var p=mini.position+mini.size*Vector2(float(c.p%a.w)/a.w,float(c.p/a.w)/a.h)
 		draw_circle(p,3.4,IVORY if c.owner==0 else Color.ORANGE_RED)
 	var p=mini.position+mini.size*Vector2(stage.focus.x/(a.w*a.DX),stage.focus.z/(a.h*1.5))
@@ -200,6 +131,7 @@ func banner():
 
 func message(e):
 	match e[1]:
+		"border": return place(game.cities[e[2]])+tr2("  疆界扩张","  expanded")
 		"found": return tr2("新城落成  ","Founded  ")+place(game.cities[e[2]])
 		"halt": return tr2("前路受阻，行军中止","Route blocked")
 		"arrive": return tr2("已抵达目的地","Destination reached")
@@ -221,8 +153,9 @@ func field_info(i):
 	var v=a.income(i)
 	var s=tr2("粮 %d    产 %d    金 %d","Food %d   Work %d   Gold %d")%[v.x,v.y,v.z]
 	var owner=tr2("无主","Unclaimed")
-	for c in game.cities.values():
-		if game.visible[0][c.p] and a.distance(c.p,i)<=1: owner=place(c)
+	var tid=game.memory[0].town[i]
+	if tid: owner=place(game.cities[tid])
+	if game.memory[0].road[i]: owner+=tr2(" · 道路"," · Road")
 	var price=tr2("不可通行","Impassable")
 	if a.walk(i): price=tr2("移动力 ","Movement ")+(movement(trails[i][0]) if trails.has(i) else str(a.COST[b]))
 	if b<=a.REEF:
@@ -251,7 +184,7 @@ func details():
 			button(Rect2(x+353,y+22,237,43),"halt",tr2("取消路线  X","Cancel route  X"),"close",false,true,tr2("终止自动行军","Stop the active travel order"))
 			text_at(x+115,y+105,226,tr2("预计第 %d 回合抵达","Arrival on turn %d")%(game.turn+ends.keys()[-1]-1),15,GOLD)
 		elif u.k==5:
-			var ok=game.valid_site(u.p) and u.ap>=2
+			var ok=game.valid_site(u.p,0) and u.ap>=2
 			button(Rect2(x+353,y+22,237,43),"found",tr2("建立城市  B","Found city  B"),"town",true,ok,tr2("需有移动力，远离其他城市至少四格，避开沼泽","Needs movement, dry land and 4 tiles of separation"))
 		else:
 			button(Rect2(x+353,y+22,237,43),"scout",tr2("向未知处探索","Explore frontier"),"eye",true,trails.size()>1,tr2("自动移动一次，优先开拓未知视野","Take one move toward unexplored terrain"))
@@ -271,7 +204,8 @@ func details():
 			var k=c.queue[0]
 			msg=game.LABELS[k][lang]+"    "+str(c.work)+" / "+str(game.COST[k])
 		center(x+472,y+34,230,msg,17)
-		button(Rect2(x+360,y+62,225,43),"production",tr2("管理城市","Manage city"),"work",true)
+		button(Rect2(x+342,y+62,124,43),"production",tr2("生产队列","Build"),"work",true,true,tr2("管理生产、购买和工作重点","Queue, purchase and labor priority"),17)
+		button(Rect2(x+474,y+62,122,43),"land",tr2("辖地  L","Land  L"),"claim",managing,true,tr2("分配市民、扩展疆域、铺设道路  L","Assign workers, extend territory or build roads  L"),17)
 	else:
 		icon("map",Vector2(x+56,y+61),48)
 		var lines=field_info(tile).split("\n")
@@ -283,7 +217,8 @@ func hud():
 	banner()
 	minimap()
 	details()
-	for j in mini(3,game.events.size()):
+	if managing: estate_panel()
+	for j in (0 if managing else mini(3,game.events.size())):
 		var r=Rect2(size.x-264,85+j*53,242,43)
 		plane(r,SHADE,Color("#84693f"))
 		icon("book",r.position+Vector2(24,21),20)

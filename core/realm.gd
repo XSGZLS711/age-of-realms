@@ -1,6 +1,7 @@
 extends RefCounted
 const Atlas=preload("res://core/atlas.gd")
 const March=preload("res://core/march.gd")
+const Province=preload("res://core/province.gd")
 const RULES=2
 const LIMIT=60
 const COST=[18,24,28,32,14,38,36]
@@ -26,6 +27,7 @@ var memory=[]
 var roads=PackedInt32Array()
 var claim=PackedInt32Array()
 var last_runs={}
+var linked={}
 
 func prepare_maps():
 	roads.resize(a.n)
@@ -159,7 +161,8 @@ func move(side:int,id:int,p:int)->Array:
 	return proceed(u)
 
 func valid_site(p:int,side:int=-1):
-	if not a.walk(p) or a.biome[p]==a.MARSH: return false
+	if not a.walk(p) or a.biome[p]==a.MARSH or claim[p]: return false
+	if roads[p] and roads[p]!=side+1: return false
 	for c in cities.values():
 		if side>=0 and c.owner!=side and not visible[side][c.p]: continue
 		if a.distance(c.p,p)<4: return false
@@ -168,12 +171,13 @@ func valid_site(p:int,side:int=-1):
 func found(side:int,id:int)->int:
 	if not units.has(id): return -1
 	var u=units[id]
-	if u.owner!=side or u.k!=5 or u.ap<2 or not valid_site(u.p): return -1
+	if u.owner!=side or u.k!=5 or u.ap<2 or not valid_site(u.p,side): return -1
 	var index=states[side].count
 	var c={"id":next_id,"owner":side,"p":u.p,"pop":1,"food":0,"work":0,"built":[],"queue":[0],"focus":0,"name":side if index==0 else 4+(index-1)%6,"number":index}
 	states[side].count+=1
 	units.erase(id)
 	cities[next_id]=c
+	Province.charter(self,c)
 	next_id+=1
 	if side==0: note("found",c.id,c.p)
 	refresh()
@@ -186,9 +190,10 @@ func growth(c):
 	return 11+c.pop*6
 
 func workforce(c):
-	var plots=a.near[c.p].duplicate()
+	var plots=c.plots.duplicate()
+	for locked in c.locks: plots.erase(locked)
 	plots.sort_custom(func(x,y):return utility(c,x)>utility(c,y))
-	return plots.slice(0,mini(plots.size(),c.pop))
+	return c.locks+plots.slice(0,mini(plots.size(),c.pop-c.locks.size()))
 
 func utility(c,p):
 	var v=a.income(p)
@@ -205,6 +210,9 @@ func yields_of(c):
 	var net=v.x-c.pop+2*int(b.has(0))+int(c.owner==3)
 	var work=v.y+3*int(b.has(1))+int(tech>=3)+int(c.owner==1)+int(civ>=4)
 	var tax=v.z+4*int(b.has(2))+int(c.owner==0)+int(civ>=2)+int(tech>=5)
+	if linked.has(c.id):
+		work+=1
+		tax+=2
 	return [net,work,tax,1+c.pop+4*int(b.has(3))+int(civ>=5),1+int(c.owner==2)+3*int(b.has(6))+int(civ>=1)]
 
 func totals(side):
@@ -258,6 +266,7 @@ func buy(side,id):
 
 func settle(c):
 	var v=yields_of(c)
+	Province.expand(self,c,v[4])
 	c.food=maxi(0,c.food+v[0])
 	if c.pop<housing(c) and c.food>=growth(c):
 		c.food-=growth(c)
@@ -282,7 +291,9 @@ func finish_project(c):
 			if c.owner==0: note("blocked",k,c.p)
 			return false
 		spawn(c.owner,p,k)
-		if k==5: c.pop-=1
+		if k==5:
+			c.pop-=1
+			if c.locks.size()>c.pop: c.locks.pop_back()
 	else: c.built.append(k)
 	c.queue.pop_front()
 	c.work-=COST[k]
@@ -295,7 +306,7 @@ func automate(side:int):
 		if u.owner!=side: continue
 		if u.k==5:
 			migrating=true
-			if valid_site(u.p) and found(side,u.id)>0: continue
+			if valid_site(u.p,side) and found(side,u.id)>0: continue
 		var dest=u.p
 		var best=-1e9
 		for j in range_of(u.id):
@@ -317,6 +328,7 @@ func automate(side:int):
 		if u.k==5 and units.has(u.id): found(side,u.id)
 	for c in cities.values():
 		if c.owner!=side: continue
+		Province.improve(self,c)
 		if c.queue.size():
 			if states[side].gold>price(c)+64: buy(side,c.id)
 			continue
@@ -413,12 +425,17 @@ func restore(file:String)->bool:
 	results=s.results
 	continued=s.continued
 	if s.version==1:
+		for c in cities.values(): Province.charter(self,c)
 		for u in units.values():
 			u.route=[]
 			u.ap*=2
 	else:
 		roads=s.roads
 		memory=s.memory
+		for c in cities.values():
+			claim[c.p]=c.id
+			for p in c.plots: claim[p]=c.id
+		Province.reconnect(self)
 	visible=seen.duplicate(true)
 	for i in seen.size(): visible[i]=seen[i].duplicate()
 	refresh()
