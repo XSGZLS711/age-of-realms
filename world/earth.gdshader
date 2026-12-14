@@ -22,7 +22,7 @@ void fragment(){
 	float frost=smoothstep(1.48,1.65,y+crag+max(0.,n.y)*.20);
 	c=mix(c,vec3(.89,.935,.98),frost);
 	c=mix(vec3(.80,.63,.36)*(.8+.37*grain),c,smoothstep(.02,.118,y+.027*mottling));
-	if (show_grid) c=mix(c,vec3(.97,.90,.68),.50*(1.-smoothstep(.002,.012,hex_line(p))));
+	if (show_grid) c=mix(c,vec3(.97,.90,.68),.50*(1.-smoothstep(.002,.025,hex_line(p))));
 	ALBEDO=tint(c,f)*seen;
 	EMISSION=chart(p)*(1.-seen)*.79;
 	ROUGHNESS=1.;

@@ -16,12 +16,14 @@ func _ready():
 		if enabled: score.play())
 
 func music(key):
+	if DisplayServer.get_name()=="headless": return
 	if title==key and score.playing: return
 	title=key
 	score.stream=library[key]
 	if enabled: score.play()
 
 func cue(key):
+	if DisplayServer.get_name()=="headless": return
 	if enabled:
 		sfx.stream=library[key]
 		sfx.play()
@@ -32,3 +34,7 @@ func toggle():
 		score.stop()
 		sfx.stop()
 	else: music(title)
+
+func _exit_tree():
+	score.stop()
+	sfx.stop()

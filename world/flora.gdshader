@@ -9,6 +9,15 @@ void vertex(){
 void fragment(){
 	vec2 f=field(wp.xz);
 	if(f.x<.44) discard;
-	ALBEDO=tint(pow(COLOR.rgb,vec3(2.1))*(.9+.2*ink(wp.xz*47.)),f);
+	vec2 q=wp.xz+wp.y*vec2(.21,.77);
+	float brush=ink(q*34.)*.6+ink(q*71.)*.4;
+	vec3 color=COLOR.rgb;
+	if(sway>0.0){
+		vec3 n=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+		float tip=smoothstep(.50,.75,brush)*.25;
+		color=mix(color,color*vec3(1.36,1.24,1.03),tip);
+		color*=.86+.24*brush+.06*abs(n.y);
+	}
+	ALBEDO=tint(pow(color,vec3(2.08))*(.9+.2*brush),f);
 	ROUGHNESS=.94;
 }

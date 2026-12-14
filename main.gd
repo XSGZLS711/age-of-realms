@@ -1,8 +1,11 @@
 extends Node
+const Desk=preload("res://ui/controller.gd")
 func _ready():
-	var backdrop = TextureRect.new()
-	backdrop.texture = preload("res://assets/art/dawn.png")
-	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	add_child(backdrop)
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	get_window().min_size=Vector2i(960,600)
+	var hud=Desk.new()
+	hud.testing=OS.has_feature("editor") and (OS.get_cmdline_user_args().has("--qa") or FileAccess.file_exists("res://.qa"))
+	add_child(hud)
+	if hud.testing:
+		var suite=load("res://tests/play.gd").new()
+		add_child(suite)
+		suite.run(hud)

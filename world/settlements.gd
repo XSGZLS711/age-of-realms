@@ -92,9 +92,9 @@ func town(c):
 	var center=terrain.anchor(c.p)
 	var roof=[Color("#bc4821"),Color("#39596b"),Color("#634831"),Color("#c5772d")][c.owner]
 	kit.home(Vector3.ZERO,1.18,roof,true)
-	var count=5+c.pop*2+c.built.size()
+	var count=7+c.pop*2+c.built.size()
 	for i in count:
-		var d=Vector2.from_angle(i*2.39996)*(.285+.127*sqrt(i))
+		var d=Vector2.from_angle(i*2.39996)*(.255+.108*sqrt(i))
 		var p=Vector2(center.x,center.z)+d
 		if terrain.height(p)<.04: continue
 		var scale=.72+.21*sin(i*21.3)
@@ -104,34 +104,14 @@ func town(c):
 	n.material_override=still
 	n.position=center
 	add_child(n)
-	var smoke=CPUParticles3D.new()
-	smoke.amount=7
-	smoke.lifetime=2.2
-	smoke.direction=Vector3(.35,1,.04)
-	smoke.spread=12
-	smoke.gravity=Vector3(.049,0.,0.)
-	smoke.initial_velocity_min=.19
-	smoke.initial_velocity_max=.28
-	smoke.scale_amount_min=.25
-	smoke.scale_amount_max=.65
-	smoke.color_ramp=Gradient.new()
-	smoke.color_ramp.colors=PackedColorArray([Color(.94,.91,.83,.62),Color(.8,.88,.91,0.)])
+	var smoke=MeshInstance3D.new()
 	var puff=QuadMesh.new()
-	var material=StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo=true
-	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
-	var mask=GradientTexture2D.new()
-	mask.gradient=Gradient.new()
-	mask.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0)])
-	mask.fill=GradientTexture2D.FILL_RADIAL
-	mask.fill_from=Vector2(.5,.5)
-	mask.fill_to=Vector2(1.,.5)
-	material.albedo_texture=mask
-	puff.size=Vector2(.20,.20)
-	puff.material=material
+	puff.size=Vector2(.64,.83)
+	var smoke_mat=ShaderMaterial.new()
+	smoke_mat.shader=preload("res://world/smoke.gdshader")
+	puff.material=smoke_mat
 	smoke.mesh=puff
-	smoke.position=Vector3(.35,.24,.0)
+	smoke.position=Vector3(.10,.67,.03)
 	smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(smoke)
 	return n

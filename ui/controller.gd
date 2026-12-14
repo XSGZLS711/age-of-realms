@@ -1,0 +1,331 @@
+extends "res://ui/panels.gd"
+var dragging=false
+var press_point=Vector2.ZERO
+var pan_active=false
+var fresh_seed=false
+var autosave="user://auto.save"
+var manualsave="user://campaign.save"
+
+func _ready():
+	prepare()
+	if testing:
+		autosave="user://test_auto.save"
+		manualsave="user://test_manual.save"
+	update_files()
+	queue_redraw()
+
+func update_files():
+	saved=FileAccess.file_exists(autosave)
+	manual=FileAccess.file_exists(manualsave)
+
+func _draw():
+	hits.clear()
+	match page:
+		"menu": menu()
+		"setup": new_world()
+		"play": hud()
+		"loading":
+			cover()
+			var pos=size*Vector2(.235,.5)
+			rose(pos-Vector2(0,60),92)
+			center(pos.x,pos.y+42,468,tr2("绘制山川与洋流","Charting mountains and seas"),31,IVORY,true)
+			divider(pos.x-160,pos.y+91,320)
+	if overlays!="": panel()
+	tooltip()
+	if curtain>0.: draw_rect(Rect2(Vector2.ZERO,size),Color(.02,.052,.083,curtain))
+
+func _process(dt):
+	time+=dt
+	curtain=maxf(0.,curtain-dt*2.5)
+	mouse=get_local_mouse_position()
+	if page=="play":
+		if overlays=="":
+			var d=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+			d+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+			if d.length_squared()>0: stage.pan(d*stage.zoom*dt*.85)
+			stage.tilt=clampf(stage.tilt+(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_F)))*dt*40.,32.,78.)
+			hover=stage.pick(mouse) if under(mouse)[1]=="" and not dragging else -1
+		stage.update_cam(dt)
+	var h=under(mouse)
+	mouse_default_cursor_shape=CURSOR_POINTING_HAND if h[3] and not h[1] in ["panel","info"] else CURSOR_ARROW
+	queue_redraw()
+
+func choose(id,travel=true):
+	var ob=game.units.get(id,game.cities.get(id,{}))
+	if ob.is_empty() or ob.owner!=0: return
+	selected=id
+	tile=ob.p
+	trails=game.range_of(id)
+	if travel: stage.look(tile)
+	last_motion=time
+
+func cycle(ready=false):
+	var list=[]
+	for u in game.units.values():
+		if u.owner==0 and (not ready or (u.ap>0 and not u.wait)): list.append(u.id)
+	if list.size(): choose(list[(list.find(selected)+1)%list.size()])
+	else: toast(tr2("没有可行动的队伍","No available parties"))
+
+func save_slot(path):
+	if not game.save_game(path):
+		toast(tr2("未能写入存档","Save failed"))
+		return false
+	update_files()
+	return true
+
+func begin(path=""):
+	var next=Game.new()
+	if not path.is_empty():
+		if not next.restore(path):
+			if not next.restore(path+".bak"):
+				toast(tr2("无法读取该存档","Could not open this save"))
+				return
+			toast(tr2("已恢复上一次备份","Restored previous backup"))
+	show_panel("")
+	page="loading"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if stage!=null:
+		stage.free()
+		stage=null
+	if path=="":
+		next.start({"seed":int(seed_text),"width":[60,72][options[1]],"height":[40,48][options[1]],"style":options[0],"climate":options[3],"wealth":options[4],"players":options[2]+2})
+	game=next
+	stage=Stage.new()
+	get_parent().add_child(stage)
+	stage.build(game)
+	selected=-1
+	hover=-1
+	tile=-1
+	page="play"
+	curtain=1.
+	audio.music("voyage")
+	if game.cities.size() and game.states[0].count:
+		for c in game.cities.values():
+			if c.owner==0:
+				choose(c.id)
+				break
+	else: choose(1)
+	refresh_view()
+	if path=="": save_slot(autosave)
+	if game.results.size() and not game.continued: show_panel("finish")
+
+func end_turn():
+	if not game.advance(): return
+	refresh_view()
+	if game.units.has(selected): tile=game.units[selected].p
+	save_slot(autosave)
+	if game.results.size() and not game.continued:
+		show_panel("finish")
+		audio.cue("win" if game.results[0]==game.results.max() else "loss")
+		return
+	var sound="turn"
+	for e in game.events:
+		if e[0]!=game.turn-1: break
+		if e[1]=="build": sound="city"
+		if e[1] in ["tech","civic"]: sound="learn"
+	audio.cue(sound)
+
+func go(i):
+	if not game.units.has(selected) or i==tile: return
+	var route=game.move(0,selected,i)
+	if route.is_empty():
+		toast(tr2("请选择高亮范围内的可通行地块","Choose a reachable tile within the outline"))
+		return
+	moving=true
+	tile=i
+	audio.cue("walk")
+	stage.look(i)
+	await stage.models.march(selected,route).finished
+	refresh_view()
+	moving=false
+
+func order(key):
+	if moving or page=="loading": return
+	last_motion=time
+	if key!="seed": editing=false
+	if key.begins_with("obj"):
+		choose(int(key.substr(3)))
+		return
+	if key.begins_with("opt") or key.begins_with("prev"):
+		var i=int(key.right(1))
+		options[i]=posmod(options[i]+(1 if key.begins_with("opt") else -1),[5,2,3,3,3][i])
+		return
+	if key.begins_with("add"):
+		game.plan(0,selected,int(key.right(1)))
+		refresh_view()
+		return
+	if key.begins_with("remove"):
+		game.cancel(0,selected,int(key.right(1)))
+		refresh_view()
+		return
+	match key:
+		"lang": lang=1-lang
+		"new":
+			page="setup"
+			curtain=.35
+		"prefs","journal","production","load","help","score","study": show_panel(key)
+		"close": show_panel("")
+		"quit": get_tree().quit()
+		"back": page="menu"
+		"seed":
+			editing=true
+			fresh_seed=true
+		"roll": seed_text=str(randi_range(1000,999999999))
+		"start":
+			if not seed_text.is_empty(): begin()
+		"resume": begin(autosave)
+		"restore": begin(manualsave)
+		"save":
+			if save_slot(manualsave): toast(tr2("已手动存档","Game saved"))
+		"sound": audio.toggle()
+		"screen":
+			var w=get_window()
+			w.mode=Window.MODE_WINDOWED if w.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		"leave":
+			if not save_slot(autosave): return
+			stage.free()
+			stage=null
+			game=null
+			overlays=""
+			page="menu"
+			curtain=.45
+			audio.music("harbor")
+		"continue":
+			game.continued=true
+			show_panel("")
+			save_slot(autosave)
+		"turn": end_turn()
+		"grid": stage.toggle_grid()
+		"rotate": stage.yaw+=PI/3.
+		"home":
+			for c in game.cities.values():
+				if c.owner==0:
+					choose(c.id)
+					return
+			choose(1)
+		"next": cycle()
+		"pending": cycle(true)
+		"found":
+			var c=game.found(0,selected)
+			if c>=0:
+				choose(c)
+				refresh_view()
+				audio.cue("city")
+			else: toast(tr2("需要开拓者、移动力与合适的建城位置","An active settler and a valid site are required"))
+		"focus":
+			game.focus(0,selected)
+			refresh_view()
+		"wait":
+			if game.units.has(selected):
+				game.units[selected].wait=true
+				cycle(true)
+		"scout":
+			var best=-1
+			var max_score=-1.
+			for j in trails:
+				if j==tile: continue
+				var score=game.a.distance(j,tile)*.3
+				for p in game.a.radius(j,5):
+					if not game.seen[0][p]: score+=1.
+				if score>max_score:
+					max_score=score
+					best=j
+			if best>=0: go(best)
+		"jump":
+			var rel=(mouse-mini.position)/mini.size
+			var a=game.a
+			stage.look(clampi(int(rel.y*a.h),0,a.h-1)*a.w+clampi(int(rel.x*a.w),0,a.w-1))
+
+func key_input(e):
+	if e.keycode==KEY_ESCAPE:
+		if overlays=="finish": return
+		if overlays!="": show_panel("")
+		elif editing: editing=false
+		elif page=="setup": order("back")
+		elif page=="play": show_panel("prefs")
+		return
+	if overlays!="": return
+	if editing and page=="setup":
+		if e.keycode==KEY_BACKSPACE:
+			seed_text=seed_text.left(-1)
+			fresh_seed=false
+		elif e.keycode==KEY_ENTER: editing=false
+		elif e.unicode>=48 and e.unicode<=57:
+			if fresh_seed: seed_text=""
+			fresh_seed=false
+			if seed_text.length()<9: seed_text+=String.chr(e.unicode)
+		return
+	if page!="play": return
+	match e.keycode:
+		KEY_ENTER,KEY_KP_ENTER: order("turn")
+		KEY_TAB: order("next")
+		KEY_B: order("found")
+		KEY_G: order("grid")
+		KEY_H: order("home")
+		KEY_Q: stage.yaw-=PI/3.
+		KEY_E: stage.yaw+=PI/3.
+		KEY_F5: order("save")
+		KEY_F9: order("load")
+		KEY_SPACE: order("wait")
+
+func tap_map(p,move_click):
+	var i=stage.pick(p)
+	if i<0: return
+	if move_click:
+		go(i)
+		return
+	if game.visible[0][i]:
+		var u=game.at(i,game.units)
+		var c=game.at(i,game.cities)
+		if not u.is_empty() and u.owner==0 and (selected!=u.id or c.is_empty()):
+			choose(u.id)
+			return
+		if not c.is_empty() and c.owner==0:
+			choose(c.id)
+			return
+	if trails.has(i) and i!=tile:
+		go(i)
+		return
+	trails.clear()
+	tile=i
+	selected=-1
+
+func _input(e):
+	if moving or page=="loading": return
+	if e is InputEventKey and e.pressed and not e.echo:
+		key_input(e)
+		return
+	if e is InputEventMagnifyGesture and page=="play" and overlays=="":
+		stage.zoom=clampf(stage.zoom/e.factor,5.,29.)
+	if e is InputEventPanGesture and page=="play" and overlays=="":
+		stage.pan(e.delta*stage.zoom*.026)
+	if e is InputEventMouseMotion:
+		last_motion=time
+		if pan_active and (dragging or press_point.distance_to(e.position)>5.):
+			dragging=true
+			stage.pan(-e.relative*stage.cam.size/size.y)
+	if not e is InputEventMouseButton: return
+	mouse=e.position
+	var key=under(mouse)
+	var board=page=="play" and overlays=="" and key[1]==""
+	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if board and e.pressed: stage.zoom=clampf(stage.zoom*(.88 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.13),5.,29.)
+		return
+	if e.pressed:
+		press_point=mouse
+		pressed=key[1] if key[3] else ""
+		pan_active=board
+		dragging=false
+	else:
+		pan_active=false
+		var old=pressed
+		pressed=""
+		if dragging:
+			dragging=false
+			return
+		if key[3] and old==key[1] and key[1] not in ["info","panel"] and e.button_index==MOUSE_BUTTON_LEFT:
+			audio.cue("tap")
+			order(key[1])
+		elif board and old=="" and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			tap_map(mouse,e.button_index==MOUSE_BUTTON_RIGHT)

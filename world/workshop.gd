@@ -14,6 +14,7 @@ const BLUE=Color("#155274")
 
 func tri(a:Vector3,b:Vector3,c:Vector3,color:Color):
 	var n=(c-a).cross(b-a).normalized()
+	if n.is_zero_approx(): return
 	for v in [a,b,c]:
 		verts.append(v)
 		cols.append(color)
@@ -37,7 +38,16 @@ func loft(center:Vector3,profile:Array,tone:Color,sides=8,rough=0.,phase=0.,stre
 			for i in sides:
 				var j=(i+1)%sides
 				var paint=tone*band[2]*(1.+angles[i]*.51)
-				quad(prev[i],prev[j],pts[j],pts[i],paint)
+				if tone.g>tone.r and tone.g>tone.b:
+					for pair in [[prev[i],prev[j],pts[j]],[prev[i],pts[j],pts[i]]]:
+						var flat=(pair[2]-pair[0]).cross(pair[1]-pair[0]).normalized()
+						for v in pair:
+							var radial=v-center
+							radial.y=.065
+							normals.append(flat.lerp(radial.normalized(),.55).normalized())
+							verts.append(v)
+							cols.append(paint)
+				else: quad(prev[i],prev[j],pts[j],pts[i],paint)
 		prev=pts
 
 func stone(p,size,color):
