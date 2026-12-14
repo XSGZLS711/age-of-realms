@@ -8,6 +8,10 @@ const IVORY=Color("#fff3d8")
 const MUTED=Color("#acbbc4")
 const SEA=Color("#82dbcd")
 const ROSE=preload("res://assets/icons/rose.svg")
+var thrones=[]
+const Book=preload("res://core/lineages.gd")
+var nation=0
+var format_id=0
 const ART=preload("res://assets/art/dawn.png")
 const PAPER=preload("res://assets/art/swatch.png")
 const MINIATURES=preload("res://assets/art/estuary.png")
@@ -25,7 +29,7 @@ var lang=0
 var overlays=""
 var page="menu"
 var seed_text="8135"
-var options=[1,0,0,1,1]
+var options=[1,0,2,1,1]
 var editing=false
 var flash=""
 var flash_end=0.
@@ -41,6 +45,7 @@ var layer_time=0.
 var testing=false
 
 func prepare():
+	for i in 8: thrones.append(load("res://assets/art/envoy%d.webp"%i))
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if DisplayServer.get_name()!="headless":
@@ -203,19 +208,19 @@ func menu():
 		if i==2 and chapter_latest: hint=tr2("继续河口诸城剧本","Resume Estuary")
 		button(Rect2(x-151,y+250+i*61,302,48),["new","scenario","latest","load","prefs","quit"][i],names[i],["flag","light","arrow","book","work","close"][i],i==0,enabled,hint,20)
 	button(Rect2(size.x-168,44,122,39),"lang",tr2("English","简体中文"))
-	text_at(52,size.y-50,340,"0.3.0    /    "+tr2("河口诸城","Estuary"),15,MUTED)
+	text_at(52,size.y-50,340,"0.4.0    /    "+tr2("百川同盟","Confluence"),15,MUTED)
 	text_at(size.x-490,size.y-50,434,tr2("曦港   ·   澄湾盟","DAWNHAVEN    /    TIDE LEAGUE"),16,IVORY,2,true)
 
 func new_world():
 	cover()
-	var x=size.x*.245
+	var x=size.x*.5-345
 	var y=size.y*.5-361
 	plane(Rect2(x-268,y,536,722),NAVY,GOLD,true)
 	rose(Vector2(x,y+60),58)
 	center(x,y+130,440,tr2("绘制新世界","Chart a world"),37,IVORY,true)
 	divider(x-220,y+176,440)
 	var labels=[["大陆形态","Landmass"],["世界尺寸","World size"],["电脑对手","Rivals"],["气候","Climate"],["资源丰度","Resources"]]
-	var sets=[[["盘古大陆","Pangaea"],["多大陆","Continents"],["群岛","Islands"],["内陆海","Inland sea"],["随机世界","Random"]],[["标准  60 × 40","Standard  60 × 40"],["大型  72 × 48","Large  72 × 48"]],[["1","1"],["2","2"],["3","3"]],[["干旱","Arid"],["温和","Temperate"],["湿润","Humid"]],[["稀少","Scarce"],["标准","Normal"],["富饶","Abundant"]]]
+	var sets=[[["盘古大陆","Pangaea"],["多大陆","Continents"],["群岛","Islands"],["内陆海","Inland sea"],["随机世界","Random"]],[["标准  60 × 40","Standard  60 × 40"],["大型  72 × 48","Large  72 × 48"]],[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"]],[["干旱","Arid"],["温和","Temperate"],["湿润","Humid"]],[["稀少","Scarce"],["标准","Normal"],["富饶","Abundant"]]]
 	for i in 5:
 		var yy=y+222+i*59
 		text_at(x-216,yy,155,labels[i][lang],19,MUTED)
@@ -226,6 +231,48 @@ func new_world():
 	button(Rect2(x-55,y+496,189,42),"seed",seed_text+("|" if editing and fmod(time,1.)<.5 else ""),"",false,true,tr2("点击后输入数字","Click and type digits"))
 	button(Rect2(x+156,y+496,60,42),"roll","","dice",false,true,tr2("生成随机种子","Roll a seed"))
 	divider(x-216,y+563,432)
-	center(x,y+592,432,tr2("澄湾盟   ·   60 回合积分赛   ·   可继续游玩","Tide League   ·   60 turns with free play afterward"),16,GOLD)
+	center(x,y+592,432,tr2("六线胜利   ·   %d 回合","Six victories   ·   %d turns")%(180 if format_id==1 else 120) if format_id<2 else tr2("积分赛   ·   120 回合","Score match   ·   120 turns"),17,GOLD)
+	choose_leader(x+290,y)
 	button(Rect2(x-216,y+631,130,52),"back",tr2("返回","Back"))
 	button(Rect2(x-64,y+631,280,52),"start",tr2("启程","Begin voyage"),"arrow",true,not seed_text.is_empty(),"",21)
+
+
+func portrait(which,r:Rect2):
+	var cell=thrones[which].get_size()
+	var corner=Vector2(4,4)
+	var span=cell-Vector2(8,8)
+	var crop=r.size*minf(span.x/r.size.x,span.y/r.size.y)
+	draw_texture_rect_region(thrones[which],r,Rect2(corner+(span-crop)*Vector2(.5,.28),crop))
+	draw_rect(r.grow(1),LINE,false,1.4)
+
+func choose_leader(x,y):
+	var w=667.
+	plane(Rect2(x,y,w,722),Color("#0b1d2dfb"),GOLD,true)
+	text_at(x+32,y+46,290,tr2("选择文明","Choose a realm"),29,IVORY,0,true)
+	text_at(x+328,y+46,306,tr2("百川同盟   /   八方领袖","CONFLUENCE   /   EIGHT REALMS"),15,GOLD,2)
+	divider(x+32,y+83,w-64)
+	portrait(nation,Rect2(x+34,y+107,207,271))
+	relief(Rect2(x+34,y+299,207,79),Color("#030c17ef"))
+	center(x+138,y+351,192,Book.LEADERS[nation][lang],24,IVORY,true)
+	crest(Vector2(x+295,y+135),24,Book.SEALS[nation],Color(Book.EDGES[nation]))
+	text_at(x+334,y+135,286,Book.NAMES[nation][lang],31,IVORY,0,true)
+	var notes=Book.STORIES[nation][lang]
+	draw_multiline_string(font,Vector2(x+267,y+194),notes,HORIZONTAL_ALIGNMENT_LEFT,369,17,3,MUTED)
+	rule(x+267,y+248,367)
+	text_at(x+267,y+278,365,Book.HOMES[nation][lang]+"     /     "+Book.COHORTS[nation][lang],21,GOLD,0,true)
+	draw_multiline_string(font,Vector2(x+267,y+318),Book.SUMMARY[nation][lang],HORIZONTAL_ALIGNMENT_LEFT,369,17,3,IVORY)
+	for i in 8:
+		var r=Rect2(x+33+i*76,y+407,68,91)
+		portrait(i,r)
+		if i==nation or r.has_point(mouse):
+			draw_rect(r.grow(2),GOLD if i==nation else SEA,false,3)
+		else: draw_rect(r,Color("#08142739"))
+		if pressed=="people"+str(i): draw_rect(r,SHADE)
+		center(r.get_center().x,y+520,74,Book.LEADERS[i][lang],15,GOLD if i==nation else IVORY)
+		hit(r.grow(3),"people"+str(i),Book.NAMES[i][lang]+"   ·   "+Book.LEADERS[i][lang]+"\n"+Book.SUMMARY[i][lang])
+	divider(x+32,y+552,w-64)
+	for i in 3:
+		button(Rect2(x+33+i*202,y+581,193,50),"format"+str(i),[["标准   ·   120","Standard · 120"],["长局   ·   180","Long · 180"],["积分   ·   120","Score · 120"]][i][lang],"",format_id==i)
+	var hint=tr2("科研、文化、统治、宗教、外交均可提前获胜。到期按积分结算。","Five early victories. Score decides any unresolved game at the limit.")
+	if format_id==2: hint=tr2("保留所有系统，结局取决于最终积分或唯一存续文明。","All systems remain active. Highest score or last standing wins.")
+	center(x+w*.5,y+662,601,hint,16,MUTED)

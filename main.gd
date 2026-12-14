@@ -6,6 +6,6 @@ func _ready():
 	hud.testing=OS.has_feature("editor") and (OS.get_cmdline_user_args().has("--qa") or FileAccess.file_exists("res://.qa"))
 	add_child(hud)
 	if hud.testing:
-		var suite=load("res://tests/play.gd").new()
+		var suite=load("res://tests/live.gd" if OS.get_cmdline_user_args().has("--chronicle") or FileAccess.file_exists("res://.chronicle") else "res://tests/play.gd").new()
 		add_child(suite)
 		suite.run(hud)

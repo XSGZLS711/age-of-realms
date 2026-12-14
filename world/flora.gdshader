@@ -3,6 +3,7 @@ render_mode cull_disabled,diffuse_lambert_wrap,specular_disabled;
 #include "atlas.gdshaderinc"
 varying float height_local;
 uniform float sway=0.0;
+uniform float lamps=0.;
 void vertex(){
 	height_local=VERTEX.y;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -36,5 +37,8 @@ void fragment(){
 		color*=1.-fired*.105*smoothstep(.38,.49,shingle);
 	}
 	ALBEDO=tint(pow(color,vec3(2.08))*(.9+.2*brush),f);
+	float warm=smoothstep(.87,.98,COLOR.r)*smoothstep(.77,.87,COLOR.g)*(1.-smoothstep(.56,.76,COLOR.b));
+	float aperture=1.-smoothstep(.023,.056,distance(COLOR.rgb,vec3(.314,.227,.192)));
+	EMISSION=vec3(1.,.52,.16)*lamps*(aperture*1.25+warm*.73)*f.y;
 	ROUGHNESS=.94;
 }

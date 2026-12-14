@@ -1,5 +1,5 @@
 extends Node3D
-const Model=preload("res://world/landmarks.gd")
+const Model=preload("res://world/architecture.gd")
 var terrain
 var game
 var meshes=[]
@@ -19,7 +19,12 @@ var pruned=[]
 var permanent={}
 var at_sea={}
 var clock=0.
-const PAINT=[Color("#155274"),Color("#a04730"),Color("#336443"),Color("#c5772d")]
+var PAINT=[]
+var fashions={}
+var traffic={}
+var handlers={}
+var night=0.
+var glow_target=0.
 
 func populate(s,g,report=Callable()):
 	terrain=s
@@ -42,6 +47,7 @@ func populate(s,g,report=Callable()):
 			10,11: m.expedition(i==10)
 		meshes.append(m.mesh())
 	for side in g.states.size():
+		PAINT.append(Color(g.Lineages.PIGMENTS[g.states[side].people]))
 		var boat=Model.new()
 		boat.skiff(PAINT[side])
 		sailors[side]=boat.mesh()
@@ -123,24 +129,43 @@ func update_lod(distance):
 func town(c):
 	var kit=Model.new()
 	var center=terrain.anchor(c.p)
-	var roof=[Color("#bc4821"),Color("#39596b"),Color("#634831"),Color("#c5772d")][c.owner]
-	clear_site(c.p,center,.955)
+	var people=game.states[c.owner].people
+	var era=game.states[c.owner].era
+	var roof=Color(Model.ROOFS[people])
+	clear_site(c.p,center,1.05)
 	kit.rng.seed=c.id*472
-	kit.palace(c.pop,PAINT[c.owner])
-	if c.pop>4: kit.scale_local(1.21)
+	if game.saga: kit.landmark(people,era,c,PAINT[c.owner])
+	else: kit.palace(c.pop,PAINT[c.owner])
+	if c.pop>4 and era<5: kit.scale_local(1.13)
+	if 18 in c.built: kit.parapet(terrain,center)
+	var route=[]
+	for i in 57:
+		var a=TAU*i/56.
+		var pt=Vector2(center.x,center.z)+Vector2.from_angle(a)*.462
+		var h=maxf(.092,terrain.height(pt)+.027)
+		var rel=Vector3(pt.x,h,pt.y)-center
+		if i>0:
+			kit.beam(route[-1],rel,.026,Model.PALE if era<4 else Color("#756d62"),6)
+			if i%5==0:
+				kit.beam(rel,rel+Vector3.UP*.103,.0065,Model.WOOD,5)
+				kit.lantern(rel+Vector3.UP*.108,.013)
+		route.append(rel)
 	var count=4+mini(20,c.pop*2+c.built.size())
 	var placed=[]
 	for i in 46:
 		if placed.size()>=count: break
 		var angle=i*2.39996+c.owner*.54
-		var d=Vector2.from_angle(angle)*(.423+.068*sqrt(i))
+		var d=Vector2.from_angle(angle)*(.533+.052*sqrt(i))
 		var p=Vector2(center.x,center.z)+d
 		if p.distance_to(game.a.pos[c.p])>.94 or terrain.height(p)<.047: continue
 		if placed.any(func(x):return x.distance_to(p)<.207): continue
 		var at=terrain.point(p)-center
 		var scale=.68+.156*sin(i*21.3)
 		var tower=placed.size() in [2,8] and c.pop>2
-		kit.villa(at,scale,roof.lightened(.11*sin(i)),PI*.5-angle,tower)
+		if era>=5 and i%3!=0:
+			kit.cascade(at,2+(i*7)%(3+era-4),.091,Color("#557782").lightened(.11*sin(i)),people,era)
+		elif era==4 and tower: kit.cascade(at,5,.106,Color("#887660"),people,era)
+		else: kit.villa(at,scale,roof.lightened(.11*sin(i)),PI*.5-angle,tower)
 		if i%3==1: kit.cypress(at+kit.radial(angle+.6)*.126,.64+.18*sin(i))
 		placed.append(p)
 	# Quays and raised walks span the carved riverbed.
@@ -173,6 +198,10 @@ func town(c):
 	smoke.position=Vector3(.32,.59,.095)
 	smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(smoke)
+	smoke.visible=era<5 or 10 in c.built
+	var small=Model.new()
+	small.commuter(PAINT[c.owner],era)
+	traffic[c.id]=[mount(n,small,Vector3.ZERO),route,3.5 if era<4 else 7.2]
 	return n
 
 func clear_site(p,center,radius):
@@ -324,7 +353,7 @@ func raise_ward(p,kind,owner):
 func districts():
 	var known=game.memory[0]
 	for p in wards.keys():
-		if wards[p][1]!=known.area[p]:
+		if wards[p][1]!=known.area[p] or wards[p][2]!=known.flag[p]-1:
 			wards[p][0].queue_free()
 			wards.erase(p)
 			engines.erase(p)
@@ -332,7 +361,7 @@ func districts():
 	for p in game.a.n:
 		var k=known.area[p]
 		if k and not wards.has(p):
-			wards[p]=[raise_ward(p,k,game.cities[known.town[p]].owner),k]
+			wards[p]=[raise_ward(p,k,known.flag[p]-1),k,known.flag[p]-1]
 
 func infrastructure():
 	districts()
@@ -364,6 +393,26 @@ func infrastructure():
 				var pos=terrain.anchor(p).lerp(terrain.anchor(q),j*.2)
 				clear_site(p,pos,.19)
 
+func costume(u):
+	var state=game.states[u.owner]
+	if u.k!=13 and state.era<4: return meshes[6+u.k]
+	var key=Vector3i(u.k,u.owner,state.era)
+	if not fashions.has(key):
+		var kit=Model.new()
+		kit.rng.seed=991+state.people
+		if u.k==13: kit.procession(state.people,state.era,PAINT[u.owner])
+		elif u.k==5:
+			kit.caravan(false)
+			kit.lantern(Vector3(.17,.27,.22),.026)
+			kit.lantern(Vector3(-.17,.27,.22),.026)
+			kit.ring(Vector3(0,.44,0),Vector3.UP,.151,.011,PAINT[u.owner],24)
+		else:
+			kit.caravan(true)
+			kit.orrery()
+			kit.scale_local(.83)
+		fashions[key]=kit.mesh()
+	return fashions[key]
+
 func outfit(id,p):
 	if not game.units.has(id) or not party_nodes.has(id): return
 	var u=game.units[id]
@@ -374,10 +423,20 @@ func outfit(id,p):
 	else:
 		at_sea.erase(id)
 		node.rotation=Vector3.ZERO
-		node.mesh=meshes[6+u.k]
+		node.mesh=costume(u)
 
 func _process(dt):
 	clock+=dt
+	if not is_equal_approx(night,glow_target):
+		night=move_toward(night,glow_target,dt*.78)
+		still.set_shader_parameter("lamps",night)
+	for id in traffic:
+		var t=traffic[id]
+		if not t[0].is_visible_in_tree(): continue
+		var index=fmod(clock*t[2]+id,56.)
+		var j=int(index)
+		t[0].position=t[1][j].lerp(t[1][j+1],index-j)+Vector3.UP*.023
+		t[0].rotation.y=PI-index*TAU/56.
 	for p in engines:
 		if wards[p][1]==7: engines[p].rotation.x=clock*1.31
 		else: engines[p].rotation.y=clock*.44
@@ -441,7 +500,7 @@ func sync():
 		if not game.visible[0][c.p]:
 			if city_nodes.has(c.id): city_nodes[c.id][0].visible=false
 			continue
-		var signature=c.pop*100+c.built.size()
+		var signature=[c.pop,c.built.size(),c.owner,game.states[c.owner].era]
 		if city_nodes.has(c.id) and city_nodes[c.id][1]!=signature:
 			city_nodes[c.id][0].queue_free()
 			city_nodes.erase(c.id)
@@ -451,7 +510,7 @@ func sync():
 	for u in game.units.values():
 		if not party_nodes.has(u.id):
 			var n=MeshInstance3D.new()
-			n.mesh=meshes[6+u.k]
+			n.mesh=costume(u)
 			n.material_override=still
 			add_child(n)
 			party_nodes[u.id]=n
@@ -475,3 +534,20 @@ func march(id,route):
 		tween.tween_property(node,"position",end,.095)
 	tween.tween_callback(node.set_meta.bind("in_transit",false))
 	return tween
+
+
+func encounter(id,cell):
+	var actor=party_nodes[id]
+	var origin=actor.position
+	var dest=terrain.anchor(cell)
+	var cue=create_tween()
+	var flash=Model.new()
+	for i in 3: flash.ring(Vector3.UP*i*.061,Vector3.UP,.312+i*.053,.012,Model.GILT,28)
+	var wave=mount(self,flash,dest+Vector3.UP*.14)
+	wave.scale=Vector3.ONE*.05
+	cue.tween_property(actor,"position",origin.lerp(dest,.5)+Vector3.UP*.16,.19).set_trans(Tween.TRANS_QUAD)
+	cue.tween_property(wave,"scale",Vector3.ONE*1.83,.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	cue.parallel().tween_property(wave,"position:y",wave.position.y+.42,.26)
+	cue.parallel().tween_property(actor,"position",origin,.22)
+	cue.tween_callback(wave.queue_free)
+	return cue

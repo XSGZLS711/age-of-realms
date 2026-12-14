@@ -15,6 +15,7 @@ func preferences():
 	var p=dialog(tr2("游戏设置","Settings"),520,573 if in_game else 456)
 	var rows=[["lang",tr2("语言    ·    简体中文","Language    ·    English")],["sound",tr2("音乐与音效    ·    ","Audio    ·    ")+(tr2("开启","On") if audio.enabled else tr2("关闭","Off"))],["screen",tr2("切换全屏","Toggle fullscreen")],["help",tr2("操作指南","Controls")]]
 	if in_game:
+		if game.saga: rows[3]=["guide",tr2("远航指南","Campaign guide")]
 		rows.append(["load",tr2("读取存档","Load game")])
 		rows.append(["leave",tr2("保存并返回主菜单","Save and return to menu")])
 	for i in rows.size(): button(Rect2(p.x,p.y+10+i*58,440,45),rows[i][0],rows[i][1])
@@ -85,7 +86,7 @@ func scoreboard():
 		var y=p.y+24+j*61
 		var known=final or i==0 or game.states[0].contacts.has(i)
 		icon("town",Vector2(p.x+21,y),28,GOLD if i==0 else MUTED)
-		text_at(p.x+54,y,262,game.FACTIONS[i][lang] if known else tr2("未接触的文明","Unmet realm"),21)
+		text_at(p.x+54,y,262,game.faction(i)[lang] if known else tr2("未接触的文明","Unmet realm"),21)
 		if known: text_at(p.x+332,y,165,str(game.states[i].count)+tr2(" 座城市"," city" if game.states[i].count==1 else " cities"),17,MUTED)
 		text_at(p.x+485,y,120,roster[j][1],23,GOLD,2)
 		rule(p.x,y+30,618)
@@ -113,6 +114,7 @@ func panel():
 			var p=dialog(tr2("航行手册","Field guide"),785,695)
 			var lines=[["选择开拓者，按 B 建城。每座城市默认先建粮仓。","Select a settler and press B to found a city. A granary is queued first."],["右键已探索地块跨回合行军，数字标出各回合终点，X 取消。","Right-click a charted tile to travel. Numbers mark turn ends. X cancels."],["用探索队开图。人口达到 2 后可生产开拓者，城间至少相隔 4 格。","Explore with scouts. At 2 population, train settlers. Allow 4 tiles between towns."],["浅海自动登船，上下船消耗 2 移动力。测绘完成后可横渡远洋。","Board or land for 2 movement. Cartography unlocks the open ocean."],["WASD 或拖拽平移，滚轮缩放，Q / E 旋转，R / F 改变角度。","WASD or drag to pan, scroll to zoom. Q / E rotates, R / F tilts."],["Tab 切换队伍，H 回首都，G 切网格，V 显示资源，Enter 结束回合。","Tab cycles parties, H goes home, G toggles grid, V shows resources, Enter ends turn."],["F5 保存，F9 打开读档界面，Esc 打开设置或关闭面板。","F5 saves, F9 loads, Esc opens settings or closes a panel."],["按 L 管理辖地和修路。第 60 回合结算积分后可继续探索。","L manages workers and roads. Scores settle on turn 60. Free play follows."]]
 			lines.append(["C 进入市政厅选址与排序。F10 进入或退出观景模式。","C opens the council for planning and queues. F10 toggles scenic mode."])
+			if page=="play" and game.saga: lines[7]=["L 管理辖地，M 出使，T 研究，I 议会，F1 远航指南。","L land, M embassies, T research, I congress, F1 guide."]
 			for i in lines.size():
 				jewel(p.x+8,p.y+24+i*51,4)
 				text_at(p.x+28,p.y+24+i*51,674,lines[i][lang],18)

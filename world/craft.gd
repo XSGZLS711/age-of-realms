@@ -5,6 +5,7 @@ const SLATE=Color("#72604c")
 const PALE=Color("#d8bc86")
 
 func beam(a:Vector3,b:Vector3,r:float,tone:Color,n=5):
+	if a.is_equal_approx(b): return
 	var axis=(b-a).normalized()
 	var cross=axis.cross(UP if absf(axis.y)<.93 else X).normalized()*r
 	for i in n:

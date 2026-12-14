@@ -13,11 +13,12 @@ var game
 var grid=false
 var models=preload("res://world/settlements.gd").new()
 var timer=0.
+var night=false
+var env=Environment.new()
 
 func build(sim,report=Callable()):
 	game=sim
 	var sky=WorldEnvironment.new()
-	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("#bc9d68")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -77,6 +78,11 @@ func pan(d:Vector2):
 
 func update_cam(dt):
 	timer+=dt
+	var blend=models.night
+	sun.light_energy=lerpf(1.29,.38,blend)
+	sun.light_color=Color("#fff0d5").lerp(Color("#779eed"),blend)
+	env.ambient_light_color=Color("#c3dbff").lerp(Color("#6788c1"),blend)
+	env.ambient_light_energy=lerpf(.418,.31,blend)
 	var k=1.-exp(-dt*10.)
 	rot=lerp_angle(rot,yaw,k)
 	focus=focus.lerp(target,k)
@@ -99,3 +105,8 @@ func pick(screen:Vector2)->int:
 		if id>=0 and loc.y<=(maxf(0.,land.height(p)) if game.seen[0][id] else 0.): return id
 		t+=.105
 	return -1
+
+
+func twilight():
+	night=not night
+	models.glow_target=1. if night else 0.

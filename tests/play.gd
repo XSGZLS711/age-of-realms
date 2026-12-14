@@ -69,6 +69,8 @@ func develop(k,p):
 
 func run(hud):
 	view=hud
+	view.legacy_match=true
+	view.options[2]=0
 	headless=DisplayServer.get_name()=="headless"
 	view.audio.enabled=false
 	view.audio.score.stop()

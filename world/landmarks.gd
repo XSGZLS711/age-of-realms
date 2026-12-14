@@ -15,6 +15,7 @@ func scale_local(s):
 	for i in verts.size(): verts[i]*=s
 
 func ring(p,normal,r,width,tone,steps=32):
+	normal=normal.normalized()
 	var d=normal.cross(X if absf(normal.x)<.9 else UP).normalized()*r
 	for j in steps:
 		var left=d.rotated(normal,TAU*j/steps)

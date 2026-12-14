@@ -1,6 +1,5 @@
-extends "res://ui/panels.gd"
-var dragging=false
-var press_point=Vector2.ZERO
+extends "res://ui/court.gd"
+var legacy_match=false
 var pan_active=false
 var fresh_seed=false
 var progress=0.
@@ -119,8 +118,14 @@ func begin(path="",chapter=false):
 			toast(tr2("剧本生成失败","Could not assemble scenario"))
 			return
 	elif path=="":
-		next.start({"seed":int(seed_text),"width":[60,72][options[1]],"height":[40,48][options[1]],"style":options[0],"climate":options[3],"wealth":options[4],"players":options[2]+2})
+		next.start({"saga":not legacy_match,"limit":(180 if format_id==1 else 120),"scores_only":format_id==2,"nation":nation,"seed":int(seed_text),"width":[60,72][options[1]],"height":[40,48][options[1]],"style":options[0],"climate":options[3],"wealth":options[4],"players":options[2]+2})
 	game=next
+	guest=-1
+	works_page=0
+	edict_choice=game.states[0].proposal
+	track_id=0
+	tree_z=1.
+	tree_x=0.
 	autosave=chapter_auto if game.scenario else primary_auto
 	manualsave=chapter_slot if game.scenario else primary_manual
 	stage=Stage.new()
@@ -155,6 +160,12 @@ func begin(path="",chapter=false):
 	if game.results.size() and not game.continued: show_panel("finish")
 
 func end_turn():
+	if game.states.size()>=5:
+		moving=true
+		toast(tr2("各国正在行动…","Resolving rival turns…"))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		moving=false
 	if not game.advance(): return
 	flash_end=0.
 	refresh_view()
@@ -234,6 +245,73 @@ func order(key):
 	if moving or page=="loading": return
 	last_motion=time
 	if key!="seed": editing=false
+	if key.begins_with("people"):
+		nation=int(key.substr(6))
+		return
+	if key.begins_with("format"):
+		format_id=int(key.right(1))
+		return
+	if page=="play" and game.saga:
+		if key.begins_with("paths"):
+			open_tree(int(key.right(1)))
+			return
+		if key.begins_with("works"):
+			works_page=int(key.right(1))
+			return
+		if key.begins_with("guest"):
+			guest=int(key.right(1))
+			return
+		if key.begins_with("goods"):
+			cargo_id=int(key.right(1))
+			return
+		if key.begins_with("node"):
+			if Game.Paths.set_route(game.states[0],track_id,int(key.substr(4))):
+				audio.cue("learn")
+			return
+		if key.begins_with("accord") or key=="declare":
+			var act=4 if key=="declare" else int(key.right(1))
+			if act==4 and key!="declare":
+				show_panel("war")
+				return
+			if Game.Congress.act(game,0,guest,act,cargo_id):
+				refresh_view()
+				if key=="declare": show_panel("foreign")
+				audio.cue("turn")
+			return
+		if key.begins_with("edict"):
+			edict_choice=int(key.right(1))
+			return
+		if key.begins_with("vote"):
+			var amount=[10,50,game.states[0].voice][int(key.right(1))]
+			if Game.Congress.bid(game,0,edict_choice,amount): audio.cue("turn")
+			return
+		match key:
+			"creed":
+				var religion=game.states[0].religion
+				var ok=Game.Congress.mission(game,0,0) if religion else Game.Crown.found_creed(game,0)
+				if ok:
+					refresh_view()
+					audio.cue("learn")
+				return
+			"foreign": open_foreign(guest)
+			"chamber","guide": show_panel(key)
+			"west","east":
+				tree_x+=(-1 if key=="west" else 1)*206.*tree_z
+				clamp_tree()
+			"more","less": zoom_tree(1.12 if key=="more" else .89,tree_box.size.x*.5)
+			"promote":
+				if Game.Encounters.promote(game,0,selected):
+					refresh_view()
+					audio.cue("city")
+			"strike":
+				show_panel("")
+				moving=true
+				audio.cue("turn")
+				await stage.models.encounter(selected,battle_cell).finished
+				if Game.Encounters.strike(game,0,selected,battle_cell):
+					refresh_view()
+				moving=false
+				return
 	if key.begins_with("law"):
 		var track=int(key.substr(3,1))
 		var k=int(key.right(1))
@@ -260,14 +338,19 @@ func order(key):
 		parcel=int(key.substr(4))
 		return
 	if key.begins_with("obj"):
-		choose(int(key.substr(3)))
+		var id=int(key.substr(3))
+		var ob=game.units.get(id,game.cities.get(id,{}))
+		if not ob.is_empty() and ob.owner!=0 and game.saga:
+			contact_at(ob.p)
+			return
+		choose(id)
 		return
 	if key.begins_with("opt") or key.begins_with("prev"):
 		var i=int(key.right(1))
-		options[i]=posmod(options[i]+(1 if key.begins_with("opt") else -1),[5,2,3,3,3][i])
+		options[i]=posmod(options[i]+(1 if key.begins_with("opt") else -1),[5,2,7,3,3][i])
 		return
 	if key.begins_with("add"):
-		game.plan(0,selected,int(key.right(1)))
+		game.plan(0,selected,int(key.substr(3)))
 		refresh_view()
 		return
 	if key.begins_with("remove"):
@@ -311,6 +394,7 @@ func order(key):
 			curtain=.45
 			audio.music("harbor")
 		"continue":
+			if game.states[0].fallen: return
 			game.continued=true
 			game.resume_orders()
 			refresh_view()
@@ -318,6 +402,7 @@ func order(key):
 			show_panel("")
 			save_slot(autosave)
 		"turn": end_turn()
+		"dusk": stage.twilight()
 		"grid": stage.toggle_grid()
 		"resources": resources=not resources
 		"rush":
@@ -397,6 +482,7 @@ func key_input(e):
 		return
 	if landscape:
 		if e.keycode==KEY_ESCAPE: landscape=false
+		elif e.keycode==KEY_N: stage.twilight()
 		elif e.keycode==KEY_Q: stage.yaw-=PI/3.
 		elif e.keycode==KEY_E: stage.yaw+=PI/3.
 		return
@@ -429,14 +515,34 @@ func key_input(e):
 			if game.cities.has(selected): order("production")
 		KEY_B: order("found")
 		KEY_X: order("halt")
+		KEY_N: order("dusk")
 		KEY_G: order("grid")
 		KEY_V: order("resources")
 		KEY_H: order("home")
 		KEY_Q: stage.yaw-=PI/3.
 		KEY_E: stage.yaw+=PI/3.
+		KEY_M:
+			if game.saga: order("foreign")
+		KEY_T:
+			if game.saga: order("paths0")
+		KEY_I:
+			if game.saga: order("chamber")
+		KEY_F1: order("guide" if game.saga else "help")
 		KEY_F5: order("save")
 		KEY_F9: order("load")
 		KEY_SPACE: order("wait")
+
+func contact_at(i):
+	var target=Game.Encounters.rival(game,0,i)
+	if target.is_empty(): return false
+	var check=Game.Encounters.preview(game,0,selected,i)
+	if not check.is_empty():
+		battle_cell=i
+		show_panel("contest")
+	elif Game.Congress.pair(game,0,target.owner).war:
+		toast(tr2("需相邻且有行动力。争夺城市请使用特色编队。","Move adjacent with actions left. Only cohorts can take cities."))
+	else: open_foreign(target.owner)
+	return true
 
 func tap_map(p,move_click):
 	if landscape: return
@@ -447,6 +553,7 @@ func tap_map(p,move_click):
 		else: toast(tr2("请点选城心五格内的地块","Choose a tile within five steps of town"))
 		last_motion=time
 		return
+	if game.saga and contact_at(i): return
 	if move_click:
 		go(i)
 		return
@@ -473,6 +580,7 @@ func tap_map(p,move_click):
 
 func _input(e):
 	if moving or page=="loading": return
+	if tree_event(e): return
 	if e is InputEventKey and e.pressed and not e.echo:
 		key_input(e)
 		return

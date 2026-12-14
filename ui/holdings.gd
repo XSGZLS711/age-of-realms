@@ -42,6 +42,9 @@ func route_marks(u):
 
 
 func place(c):
+	if c.number==0:
+		for s in game.states:
+			if s.capital==c.id: return Game.Lineages.CAPITALS[s.people][lang]
 	return Game.TOWNS[c.name][lang]+(str(c.number) if c.number>6 else "")
 
 func fmt(n):
@@ -57,7 +60,7 @@ func generate_mini():
 		if b==1: color=Color("#408892")
 		if b==6: color=Color("#d6d3c7")
 		var tid=game.memory[0].town[i]
-		if tid: color=color.lerp(BORDERS[game.cities[tid].owner],.65)
+		if tid: color=color.lerp(edge_tint(game.memory[0].flag[i]-1),.65)
 		if not game.visible[0][i]: color=color.darkened(.33)
 		if not game.seen[0][i]:
 			var age=sin(float(i%a.w)*.47)*.037+sin(float(i/a.w)*.38)*.035+sin(float(i)*1.347)*.032
@@ -65,7 +68,21 @@ func generate_mini():
 		image.set_pixel(i%a.w,i/a.w,color)
 	map_image=ImageTexture.create_from_image(image)
 
+var extras=[]
+func sigil(side):
+	return Color(Book.PIGMENTS[game.states[side].people])
+
+func edge_tint(side):
+	return Color(Book.EDGES[game.states[side].people])
+
 func refresh_view():
+	if page=="play" and game.saga:
+		extras=Game.Crown.commerce(game,0)
+		if selected>0 and game.cities.get(selected,game.units.get(selected,{})).get("owner",-1)!=0:
+			selected=-1
+			managing=false
+			blueprint=-1
+			tile=-1
 	preview_target=-1
 	stage.models.sync()
 	trace_edges()
@@ -102,10 +119,10 @@ func trace_edges():
 	var owners=game.memory[0].town
 	for p in a.n:
 		if owners[p]==0: continue
-		var side=game.cities[owners[p]].owner
+		var side=game.memory[0].flag[p]-1
 		for k in 6:
 			var q=a.closest(a.pos[p]+Vector2.from_angle((k+1)*PI/3.)*a.DX)
-			if q>=0 and owners[q] and game.cities[owners[q]].owner==side: continue
+			if q>=0 and owners[q] and game.memory[0].flag[q]==side+1: continue
 			var s=a.pos[p]+Vector2.from_angle((k+.5)*PI/3.)
 			var t=a.pos[p]+Vector2.from_angle((k+1.5)*PI/3.)
 			var curve=PackedVector3Array()
@@ -120,8 +137,8 @@ func borders():
 		for v in edge[1]: pts.append(stage.cam.unproject_position(v))
 		var opacity=1. if edge[2] else .55
 		draw_polyline(pts,Color("#0b2029",.48*opacity),4.9,true)
-		draw_polyline(pts,Color(CRESTS[edge[0]],.87*opacity),3.75,true)
-		draw_polyline(pts,Color(BORDERS[edge[0]],opacity),1.55,true)
+		draw_polyline(pts,Color(sigil(edge[0]),.87*opacity),3.75,true)
+		draw_polyline(pts,Color(edge_tint(edge[0]),opacity),1.55,true)
 
 func land_symbols():
 	if blueprint>=7:

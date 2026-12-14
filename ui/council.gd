@@ -1,5 +1,7 @@
 extends "res://ui/hud.gd"
 
+var works_page=0
+
 func production():
 	var c=game.cities[selected]
 	var report=Districts.ledger(game,c)
@@ -33,7 +35,7 @@ func production():
 func city_ledger(c,x,y,report):
 	vignette(0,Rect2(x,y,330,167),.35)
 	relief(Rect2(x,y+76,330,91),Color("#05141afe"))
-	text_at(x+16,y+143,188,Game.FACTIONS[c.owner][lang],23,IVORY,0,true)
+	text_at(x+16,y+143,188,game.faction(c.owner)[lang],23,IVORY,0,true)
 	text_at(x+181,y+144,133,tr2("人口  %d / %d","Pop.  %d / %d")%[c.pop,game.housing(c)],18,IVORY,2)
 	var joy=report.joy
 	var mood_tint=SEA if joy>=45 else Color("#ff8866")
@@ -55,6 +57,10 @@ func city_ledger(c,x,y,report):
 			center(x+117+j*47,at,46,fmt(row[j]) if row[j]!=0 else "–",16,hue if row[j] else Color("#526979"))
 		if i==6: rule(x,y+513,330)
 	button(Rect2(x,y+565,330,49),"focus",tr2("市民偏好   ·   ","Priority   ·   ")+game.FOCI[c.focus][lang],"labor",false,true,tr2("循环切换工作重点，保留已锁定的市民","Reassign workers without moving pinned citizens"))
+	if game.saga:
+		var energy=Game.Crown.supplies(game,c)
+		plane(Rect2(x+9,y+10,314,32),SHADE,LINE)
+		center(x+166,y+26,300,tr2("忠诚 %d    防御 %d    电力 %d / %d","Loyalty %d    Defense %d    Power %d / %d")%[c.loyalty,Game.Encounters.guard(game,c),energy[0],energy[1]],16,IVORY)
 	hit(Rect2(x,y,330,167),"info",tr2("市民一行已扣除每人每回合 1 粮。住房不足会停止增长。","Labor includes one food per citizen. Housing limits growth."))
 
 func area_catalog(c,x,y):
@@ -74,7 +80,7 @@ func area_catalog(c,x,y):
 		if not ok: draw_rect(Rect2(x+4,r.position.y+4,104,88),Color("#0415226b"))
 		var v=r.position.y
 		var xx=x+123
-		text_at(xx,v+23,148,game.LABELS[k][lang],21,IVORY if ok else MUTED,0,true)
+		text_at(xx,v+23,148,game.job(c.owner,k)[lang],21,IVORY if ok else MUTED,0,true)
 		icon("work",Vector2(x+316,v+22),18,LINE)
 		text_at(x+330,v+22,34,game.COST[k],16,GOLD)
 		text_at(xx,v+50,234,Districts.RULE[j][lang],15,MUTED)
@@ -95,24 +101,30 @@ func area_catalog(c,x,y):
 	text_at(x,y+601,370,tr2("每增加两名市民可多建一个区域，最多五个。","Every two citizens add a site, up to five."),15,MUTED)
 
 func workshop(c,x,y,rate):
-	text_at(x,y+13,205,tr2("建筑与单位","Structures & units"),23,GOLD,0,true)
+	if game.saga:
+		for i in 2: button(Rect2(x+99*i,y-4,94,36),"works"+str(i),[["基础","Basic"],["进阶","Special"]][i][lang],"",works_page==i,true,tr2("切换建造类别","Switch production catalog"),16)
+	else: text_at(x,y+13,205,tr2("建筑与单位","Structures & units"),23,GOLD,0,true)
 	text_at(x+207,y+15,134,tr2("产能   /   工期","Cost   /   Turns"),15,MUTED,2)
-	for k in 7:
+	for slot in 7:
+		var k=slot if works_page==0 or not game.saga else Game.Crown.JOBS[slot]
 		var ok=game.allowed(c,k)
-		var r=Rect2(x,y+45+42*k,345,37)
+		var r=Rect2(x,y+45+42*slot,345,37)
 		var key="add"+str(k)
-		var tip=PROJECTS[k][lang]
+		var tip=PROJECTS[k][lang] if k<7 else Game.Crown.BENEFITS[slot][lang]
+		if k==12 or k==13: tip+="\n"+Book.SUMMARY[game.states[c.owner].people][lang]
 		var hot=ok and r.has_point(mouse)
 		plane(r,TEAL if hot else (Color("#162f40") if ok else Color("#0a1a25")),GOLD if hot else Color("#38505b"))
 		if pressed==key: draw_rect(r.grow(-2),Color("#0000004c"))
 		var q=r.get_center().y
 		var eta="%d    /    %d"%[game.COST[k],ceili(float(game.COST[k])/maxi(1,rate))]
 		if c.built.has(k): eta=tr2("已建成","Built")
-		elif c.queue.has(k) and k!=4: eta=tr2("在队列中","Queued")
+		elif c.queue.has(k) and k not in [4,13]: eta=tr2("在队列中","Queued")
 		elif k==5 and c.pop<2: tip=tr2("需要至少 2 人口","Requires at least two citizens")
-		icon(["food","work","gold","tech","eye","flag","civic"][k],Vector2(x+21,q),20,GOLD if ok else MUTED)
-		text_at(x+41,q,110,game.LABELS[k][lang],17,IVORY if ok else MUTED)
-		text_at(x+152,q,102,[["粮 +2  住 +3","Food 2  Beds 3"],["生产 +3","Work +3"],["金币 +4","Gold +4"],["科技 +4","Science +4"],["移动 4","Moves 4"],["人口 −1","Pop. −1"],["文化 +3","Culture +3"]][k][lang],13,SEA if ok else MUTED)
+		var names=["food","work","gold","tech","eye","flag","civic"] if k<7 else [Book.SEALS[game.states[c.owner].people],"gates","civic","work","sky","theater","town"]
+		icon(names[slot],Vector2(x+21,q),20,GOLD if ok else MUTED)
+		text_at(x+41,q,110,game.job(c.owner,k)[lang],17,IVORY if ok else MUTED)
+		var info=[["粮 +2  住 +3","Food 2  Beds 3"],["生产 +3","Work +3"],["金币 +4","Gold +4"],["科技 +4","Science +4"],["移动 4","Moves 4"],["人口 −1","Pop. −1"],["文化 +3","Culture +3"]] if k<7 else [["文明特色","Unique"],["对抗","Contest"],["信仰 +3","Faith +3"],["电力 +5","Power +5"],["深空航标","Signal"],["文明大典","Canon"],["防御 +10","Def. +10"]]
+		text_at(x+152,q,102,info[slot][lang],13,SEA if ok else MUTED)
 		text_at(x+259,q,73,eta,15,GOLD if ok else MUTED,2)
 		hit(r,key,tip,ok)
 	text_at(x,y+364,205,tr2("建造顺序","Build queue"),22,GOLD,0,true)
@@ -122,7 +134,7 @@ func workshop(c,x,y,rate):
 		var k=c.queue[i]
 		var v=y+389+i*36
 		center(x+12,v+14,23,i+1,15,LINE)
-		text_at(x+33,v+14,112,game.LABELS[k][lang],16)
+		text_at(x+33,v+14,112,game.job(c.owner,k)[lang],16)
 		var amount=str(c.work)+" / " if i==0 else ""
 		text_at(x+142,v+14,72,amount+str(game.COST[k]),15,GOLD,2)
 		if i==0: bar(x+31,v+27,180,float(c.work)/game.COST[k],GOLD)
@@ -130,6 +142,9 @@ func workshop(c,x,y,rate):
 			button(Rect2(x+229+j*40,v,33,29),["up","down","remove"][j]+str(i),"",["raise","lower","close"][j],false,[i>0,i<c.queue.size()-1,true][j],[["提前建造","Move earlier"],["延后建造","Move later"],["移除并保留产能，释放用地","Remove, retain work and free the plot"]][j][lang])
 	var fee=game.price(c)
 	if not c.queue.is_empty():
+		if c.queue[0] in [16,17]:
+			center(x+173,y+598,342,tr2("世界计划只接受本城生产力","World projects require local work"),16,MUTED)
+			return
 		button(Rect2(x,y+576,345,44),"rush",tr2("立即完成   ·   %d 金币","Complete now   ·   %d gold")%fee,"gold",true,fee>0 and game.states[0].gold>=fee,tr2("每点剩余生产力消耗 4 金币","Pay 4 gold per missing work"))
 	else:
 		button(Rect2(x,y+576,345,44),"close",tr2("返回城市","Return to town"),"arrow",true)
