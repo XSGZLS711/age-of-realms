@@ -49,7 +49,10 @@ func production():
 		button(r,"remove"+str(i),str(i+1)+"     "+game.LABELS[k][lang]+("   "+str(c.work)+"/"+str(game.COST[k]) if i==0 else ""),"close",false,true,tr2("移出队列，保留已投入的生产力","Remove and retain stored work"))
 		if i==0: bar(r.position.x+6,r.end.y-4,323,float(c.work)/game.COST[k],GOLD)
 	if c.queue.is_empty(): text_at(x+394,y+183,320,tr2("空闲产能按 2 比 1 转化为金币","Idle production converts to gold at 2 to 1"),17,MUTED)
-	text_at(x+393,y+462,335,tr2("点击队列项目可移除","Click a queue item to remove it"),16,MUTED)
+	if not c.queue.is_empty():
+		var fee=game.price(c)
+		button(Rect2(x+392,y+420,335,42),"rush",tr2("立即完成   ·   %d 金币","Complete now   ·   %d gold")%fee,"gold",false,fee>0 and game.states[0].gold>=fee,tr2("每点剩余生产力消耗 4 金币","Pay 4 gold per missing production point"))
+	text_at(x+393,y+477,335,tr2("点击队列项目可移除","Click a queue item to remove it"),16,MUTED)
 	button(Rect2(x+392,y+491,335,48),"close",tr2("完成","Done"),"arrow",true)
 
 func study():
@@ -108,7 +111,7 @@ func panel():
 			center(p.x+214,p.y+179,430,tr2("读取后将替换当前进度","Loading replaces the current session"),16,MUTED)
 		"help":
 			var p=dialog(tr2("航行手册","Field guide"),785,639)
-			var lines=[["选择开拓者，按 B 建城。每座城市默认先建粮仓。","Select a settler and press B to found a city. A granary is queued first."],["选中队伍，右键移动到高亮地块。点击城市名称安排生产。","Select a party, then right-click a reachable tile. Click a city to build."],["用探索队开图。人口达到 2 后可生产开拓者，城间至少相隔 4 格。","Explore with scouts. At 2 population, train settlers. Allow 4 tiles between towns."],["澄湾盟每城金币 +1。前两队免维护，此后每队每回合花费 1 金币。","Tide League gets +1 gold per city. Parties beyond the first two cost 1 gold each."],["WASD 或拖拽平移，滚轮缩放，Q / E 旋转，R / F 改变角度。","WASD or drag to pan, scroll to zoom. Q / E rotates, R / F tilts."],["Tab 切换队伍，H 回到首都，G 切换网格，Enter 结束回合。","Tab cycles parties, H goes home, G toggles the grid, Enter ends a turn."],["F5 保存，F9 打开读档界面，Esc 打开设置或关闭面板。","F5 saves, F9 loads, Esc opens settings or closes a panel."],["60 回合后比较积分。结算后可以继续自由探索。","Highest score after 60 turns wins. Free play follows."]]
+			var lines=[["选择开拓者，按 B 建城。每座城市默认先建粮仓。","Select a settler and press B to found a city. A granary is queued first."],["选中队伍，右键移动到高亮地块。点击城市名称安排生产。","Select a party, then right-click a reachable tile. Click a city to build."],["用探索队开图。人口达到 2 后可生产开拓者，城间至少相隔 4 格。","Explore with scouts. At 2 population, train settlers. Allow 4 tiles between towns."],["澄湾盟每城金币 +1。前两队免维护，此后每队每回合花费 1 金币。","Tide League gets +1 gold per city. Parties beyond the first two cost 1 gold each."],["WASD 或拖拽平移，滚轮缩放，Q / E 旋转，R / F 改变角度。","WASD or drag to pan, scroll to zoom. Q / E rotates, R / F tilts."],["Tab 切换队伍，H 回首都，G 切网格，V 显示资源，Enter 结束回合。","Tab cycles parties, H goes home, G toggles grid, V shows resources, Enter ends turn."],["F5 保存，F9 打开读档界面，Esc 打开设置或关闭面板。","F5 saves, F9 loads, Esc opens settings or closes a panel."],["60 回合后比较积分。结算后可以继续自由探索。","Highest score after 60 turns wins. Free play follows."]]
 			for i in lines.size():
 				jewel(p.x+8,p.y+24+i*51,4)
 				text_at(p.x+28,p.y+24+i*51,674,lines[i][lang],18)

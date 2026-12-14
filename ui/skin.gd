@@ -40,7 +40,7 @@ func prepare():
 	if DisplayServer.get_name()!="headless":
 		font.font_names=PackedStringArray(["PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Arial"])
 		title_font.font_names=PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","Georgia","Times New Roman"])
-	for key in ["food","work","gold","tech","civic","flag","town","eye","map","trophy","gates","book","save","load","arrow","grid","list","dice","close"]:
+	for key in ["copper","amber","fish","food","work","gold","tech","civic","flag","town","eye","map","trophy","gates","book","save","load","arrow","grid","list","dice","close"]:
 		icons[key]=load("res://assets/icons/"+key+".svg")
 	add_child(audio)
 	audio.music("harbor")

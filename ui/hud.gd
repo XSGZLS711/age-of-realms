@@ -13,7 +13,7 @@ var hover=-1
 var map_image
 var moving=false
 var inc=[]
-var city_mode=false
+var resources=false
 
 func place(c):
 	return Game.TOWNS[c.name][lang]+(str(c.number) if c.number>6 else "")
@@ -62,6 +62,15 @@ func on_map():
 	var a=game.a
 	var camera=stage.cam
 	var occupied={}
+	if resources:
+		for i in a.n:
+			if not a.goods[i] or not game.seen[0][i]: continue
+			var p=camera.unproject_position(stage.land.anchor(i))+Vector2(0,13)
+			if not Rect2(Vector2.ZERO,size).has_point(p): continue
+			var item=a.goods[i]
+			draw_circle(p,15,Color("#0a2335e6"),true,-1,true)
+			draw_arc(p,15,0.,TAU,30,GOLD,1.2,true)
+			icon(["","food","copper","amber","fish"][item],p,20,[GOLD,GOLD,Color("#ff9c72"),Color("#f3bc6a"),SEA][item])
 	if not moving:
 		for i in trails:
 			if i==game.units[selected].p: continue
@@ -129,6 +138,7 @@ func minimap():
 	hit(mini,"jump",tr2("点击小地图移动镜头","Click to move camera"))
 	button(Rect2(24,mini.position.y-62,48,40),"grid","","grid",stage.grid,true,tr2("六角网格  G","Hex grid  G"))
 	button(Rect2(80,mini.position.y-62,48,40),"home","","town",false,true,tr2("回到首都  H","Capital  H"))
+	button(Rect2(192,mini.position.y-62,48,40),"resources","","amber",resources,true,tr2("显示地块资源  V","Resource overlay  V"))
 	button(Rect2(136,mini.position.y-62,48,40),"rotate","","load",false,true,tr2("旋转镜头  Q / E","Rotate  Q / E"))
 
 func banner():

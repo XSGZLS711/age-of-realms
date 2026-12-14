@@ -4,7 +4,8 @@ var headless
 func frame(name):
 	await get_tree().create_timer(.51 if not headless else .01).timeout
 	if not headless:
-		view.last_motion=view.time
+		view.last_motion=view.time+1.0
+		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var image=get_viewport().get_texture().get_image()
 		var root=ProjectSettings.globalize_path("res://").get_base_dir().path_join("../work/")
@@ -54,6 +55,9 @@ func run(hud):
 	view.order("rotate")
 	view.stage.zoom=14.
 	await frame("Frontier")
+	view.order("resources")
+	await frame("Goods")
+	view.order("resources")
 	view.order("lang")
 	view.order("study")
 	await frame("Research")
@@ -71,6 +75,8 @@ func run(hud):
 	await get_tree().process_frame
 	assert(before==view.game.snapshot())
 	view.stage.zoom=8.
+	if not headless: get_window().size=Vector2i(1160,660)
+
 	view.flash_end=0
 	await frame("Loaded")
 	for i in 48:
@@ -81,5 +87,11 @@ func run(hud):
 	view.order("continue")
 	view.order("turn")
 	assert(view.game.turn==62)
+	if not headless:
+		get_window().size=Vector2i(1250,730)
+		view.lang=0
+		view.order("home")
+		view.stage.zoom=6.8
+		await frame("Town")
 	print("PASS campaign UI, move, found, queue, turn, restore, score and extended play")
 	get_tree().quit()

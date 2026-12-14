@@ -197,6 +197,12 @@ func order(key):
 			save_slot(autosave)
 		"turn": end_turn()
 		"grid": stage.toggle_grid()
+		"resources": resources=not resources
+		"rush":
+			if game.buy(0,selected):
+				audio.cue("city")
+				refresh_view()
+			else: toast(tr2("请检查国库和部署空间","Check gold and deployment space"))
 		"rotate": stage.yaw+=PI/3.
 		"home":
 			for c in game.cities.values():
@@ -262,6 +268,7 @@ func key_input(e):
 		KEY_TAB: order("next")
 		KEY_B: order("found")
 		KEY_G: order("grid")
+		KEY_V: order("resources")
 		KEY_H: order("home")
 		KEY_Q: stage.yaw-=PI/3.
 		KEY_E: stage.yaw+=PI/3.

@@ -183,6 +183,24 @@ func cancel(side,id,idx):
 func focus(side,id):
 	if cities.has(id) and cities[id].owner==side: cities[id].focus=(cities[id].focus+1)%4
 
+func price(c):
+	if c.queue.is_empty(): return 0
+	return maxi(0,COST[c.queue[0]]-c.work)*4
+
+func buy(side,id):
+	if not cities.has(id) or cities[id].owner!=side: return false
+	var c=cities[id]
+	var fee=price(c)
+	if fee==0 or states[side].gold<fee: return false
+	var before=c.work
+	c.work=COST[c.queue[0]]
+	if not finish_project(c):
+		c.work=before
+		return false
+	states[side].gold-=fee
+	refresh()
+	return true
+
 func settle(c):
 	var v=yields_of(c)
 	c.food=maxi(0,c.food+v[0])
@@ -194,7 +212,10 @@ func settle(c):
 	if c.queue.is_empty(): return
 	var k=c.queue[0]
 	c.work+=v[1]
-	if c.work<COST[k]: return
+	if c.work>=COST[k]: finish_project(c)
+
+func finish_project(c):
+	var k=c.queue[0]
 	if k==4 or k==5:
 		var p=-1
 		for j in [c.p]+a.near[c.p]:
@@ -204,13 +225,14 @@ func settle(c):
 		if p<0 or (k==5 and c.pop<2):
 			c.work=COST[k]
 			if c.owner==0: note("blocked",k,c.p)
-			return
+			return false
 		spawn(c.owner,p,k)
 		if k==5: c.pop-=1
 	else: c.built.append(k)
 	c.queue.pop_front()
 	c.work-=COST[k]
 	if c.owner==0: note("build",k,c.p)
+	return true
 
 func automate(side:int):
 	var migrating=false
@@ -239,7 +261,10 @@ func automate(side:int):
 		move(side,u.id,dest)
 		if u.k==5 and units.has(u.id): found(side,u.id)
 	for c in cities.values():
-		if c.owner!=side or not c.queue.is_empty(): continue
+		if c.owner!=side: continue
+		if c.queue.size():
+			if states[side].gold>price(c)+64: buy(side,c.id)
+			continue
 		if not migrating and states[side].count<4 and c.pop>=3 and plan(side,c.id,5):
 			migrating=true
 			continue
