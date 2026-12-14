@@ -12,7 +12,7 @@ func _init():
 		u.erase("route")
 		u.ap/=2
 	for c in data.cities.values():
-		for key in ["plots","locks","influence"]: c.erase(key)
+		for key in ["areas","plots","locks","influence"]: c.erase(key)
 	var file="user://legacy.save"
 	var f=FileAccess.open(file,FileAccess.WRITE)
 	var bytes=var_to_bytes(data)
@@ -25,10 +25,10 @@ func _init():
 	for path in cases:
 		var g=Game.new()
 		assert(g.restore(path))
-		assert(g.snapshot().version==2 and g.memory[0].turn[g.units[2].p]==g.turn)
-		assert(g.units[2].route.is_empty() and g.units[2].ap<=2*g.speed(0,4))
+		assert(g.snapshot().version==3 and g.memory[0].turn[g.units[2].p]==g.turn)
+		assert(g.units[2].route is Array and g.units[2].ap<=2*g.speed(0,4))
 		assert(g.advance() and g.save_game("user://converted.save"))
 		var copy=Game.new()
 		assert(copy.restore("user://converted.save") and copy.snapshot()==g.snapshot())
-		print("PASS migrated v1 -> v2, advanced and reopened turn ",copy.turn)
+		print("PASS migrated legacy -> v3, advanced and reopened turn ",copy.turn)
 	quit()

@@ -39,7 +39,7 @@ static func annex(g,side,id,p):
 
 static func assign(g,side,id,p):
 	var c=g.cities.get(id,{})
-	if c.is_empty() or c.owner!=side or not c.plots.has(p): return false
+	if c.is_empty() or c.owner!=side or not c.plots.has(p) or p in c.areas.values(): return false
 	if c.locks.has(p): c.locks.erase(p)
 	elif c.locks.size()<c.pop: c.locks.append(p)
 	else: return false

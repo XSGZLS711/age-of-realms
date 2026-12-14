@@ -2,10 +2,11 @@ extends RefCounted
 const Atlas=preload("res://core/atlas.gd")
 const March=preload("res://core/march.gd")
 const Province=preload("res://core/province.gd")
-const RULES=2
+const Districts=preload("res://core/districts.gd")
+const RULES=3
 const LIMIT=60
-const COST=[18,24,28,32,14,38,36]
-const LABELS=[["粮仓","Granary"],["工坊","Workshop"],["市集","Market"],["学舍","School"],["探索队","Scouts"],["开拓者","Settlers"],["会馆","Guildhall"]]
+const COST=[18,24,28,32,14,38,36,32,44,36,40,38]
+const LABELS=[["粮仓","Granary"],["工坊","Workshop"],["市集","Market"],["学舍","School"],["探索队","Scouts"],["开拓者","Settlers"],["会馆","Guildhall"],["水轮庄园","Mill estate"],["星轨院","Orrery"],["灯塔港","Beacon port"],["铜炉坊","Foundry"],["露天剧场","Theater"]]
 const FACTIONS=[["澄湾盟","Tide League"],["赤岫庭","Red Peaks"],["岚木社","Silvan Court"],["金穗邦","Sunfields"]]
 const TOWNS=[["曦港","Dawnhaven"],["石冠","Craghold"],["青枝","Greenbough"],["穗川","Sheaford"],["星涧","Starbrook"],["白帆","Whitesail"],["远汀","Farstrand"],["云阶","Skystep"],["晨雾","Morningmist"],["碧野","Emerald"]]
 const FOCI=[["均衡","Balanced"],["粮食","Food"],["生产","Industry"],["金币","Gold"]]
@@ -36,7 +37,7 @@ func prepare_maps():
 	claim.fill(0)
 	memory.clear()
 	for side in a.starts.size():
-		memory.append({"road":roads.duplicate(),"town":claim.duplicate(),"pop":claim.duplicate(),"turn":claim.duplicate()})
+		memory.append({"area":claim.duplicate(),"road":roads.duplicate(),"town":claim.duplicate(),"pop":claim.duplicate(),"turn":claim.duplicate()})
 
 
 func start(opt:Dictionary):
@@ -89,6 +90,7 @@ func observe(item):
 		m.road[j]=roads[j]
 		if claim[j]>0:
 			var c=cities[claim[j]]
+			m.area[j]=Districts.code(c,j)
 			m.pop[j]=c.pop if j==c.p else 0
 
 func refresh():
@@ -173,7 +175,7 @@ func found(side:int,id:int)->int:
 	var u=units[id]
 	if u.owner!=side or u.k!=5 or u.ap<2 or not valid_site(u.p,side): return -1
 	var index=states[side].count
-	var c={"id":next_id,"owner":side,"p":u.p,"pop":1,"food":0,"work":0,"built":[],"queue":[0],"focus":0,"name":side if index==0 else 4+(index-1)%6,"number":index}
+	var c={"id":next_id,"owner":side,"p":u.p,"pop":1,"food":0,"work":0,"areas":{},"built":[],"queue":[0],"focus":0,"name":side if index==0 else 4+(index-1)%6,"number":index}
 	states[side].count+=1
 	units.erase(id)
 	cities[next_id]=c
@@ -184,14 +186,14 @@ func found(side:int,id:int)->int:
 	return c.id
 
 func housing(c):
-	return 3+3*int(c.built.has(0))+int(level(states[c.owner].science)>=2)+2*int(level(states[c.owner].science)>=4)
+	return 3+2*int(c.built.has(Districts.ESTATE))+3*int(c.built.has(0))+int(level(states[c.owner].science)>=2)+2*int(level(states[c.owner].science)>=4)
 
 func growth(c):
 	return 11+c.pop*6
 
 func workforce(c):
 	var plots=c.plots.duplicate()
-	for locked in c.locks: plots.erase(locked)
+	for locked in c.locks+c.areas.values(): plots.erase(locked)
 	plots.sort_custom(func(x,y):return utility(c,x)>utility(c,y))
 	return c.locks+plots.slice(0,mini(plots.size(),c.pop-c.locks.size()))
 
@@ -200,20 +202,25 @@ func utility(c,p):
 	return v.x*(5 if c.focus==1 else 1.2)+v.y*(5 if c.focus==2 else 1.1)+v.z*(5 if c.focus==3 else 1.0)
 
 func yields_of(c):
-	var s=states[c.owner]
-	var tech=level(s.science)
-	var civ=level(s.culture)
-	var b=c.built
-	var home=a.income(c.p)
-	var v=Vector3i(3,2,1)+home
-	for p in workforce(c): v+=a.income(p)
-	var net=v.x-c.pop+2*int(b.has(0))+int(c.owner==3)
-	var work=v.y+3*int(b.has(1))+int(tech>=3)+int(c.owner==1)+int(civ>=4)
-	var tax=v.z+4*int(b.has(2))+int(c.owner==0)+int(civ>=2)+int(tech>=5)
-	if linked.has(c.id):
-		work+=1
-		tax+=2
-	return [net,work,tax,1+c.pop+4*int(b.has(3))+int(civ>=5),1+int(c.owner==2)+3*int(b.has(6))+int(civ>=1)]
+	return Districts.ledger(self,c).net
+
+func plan_area(side,id,k,p):
+	var c=cities.get(id,{})
+	if c.is_empty() or c.owner!=side or not Districts.valid(self,c,k,p): return false
+	c.areas[k]=p
+	c.queue.append(k)
+	refresh()
+	return true
+
+func reorder(side,id,index,direction):
+	var c=cities.get(id,{})
+	if c.is_empty() or c.owner!=side or abs(direction)!=1: return false
+	var other=index+direction
+	if mini(index,other)<0 or maxi(index,other)>=c.queue.size(): return false
+	var item=c.queue[index]
+	c.queue[index]=c.queue[other]
+	c.queue[other]=item
+	return true
 
 func totals(side):
 	var out=[0,0,0,0,0]
@@ -229,7 +236,7 @@ func totals(side):
 	return out
 
 func allowed(c,k):
-	if k<0 or k>=COST.size() or c.queue.size()>=5: return false
+	if k<0 or k>=Districts.ESTATE or c.queue.size()>=5: return false
 	if k==5: return c.pop>=2 and not c.queue.has(k)
 	return k==4 or (not c.queue.has(k) and not c.built.has(k))
 
@@ -240,7 +247,10 @@ func plan(side,id,k):
 
 func cancel(side,id,idx):
 	if not cities.has(id) or cities[id].owner!=side or idx<0 or idx>=cities[id].queue.size(): return false
-	cities[id].queue.remove_at(idx)
+	var c=cities[id]
+	c.areas.erase(c.queue[idx])
+	c.queue.remove_at(idx)
+	refresh()
 	return true
 
 func focus(side,id):
@@ -264,8 +274,7 @@ func buy(side,id):
 	refresh()
 	return true
 
-func settle(c):
-	var v=yields_of(c)
+func settle(c,v):
 	Province.expand(self,c,v[4])
 	c.food=maxi(0,c.food+v[0])
 	if c.pop<housing(c) and c.food>=growth(c):
@@ -335,6 +344,7 @@ func automate(side:int):
 		if not migrating and states[side].count<4 and c.pop>=3 and plan(side,c.id,5):
 			migrating=true
 			continue
+		if (c.areas.size()<2 or c.built.size()>=5) and Districts.invest(self,c): continue
 		for k in ([1,3,2,6,0] if side==1 else [6,0,2,1,3]):
 			if plan(side,c.id,k): break
 
@@ -348,6 +358,8 @@ func points(side):
 func advance():
 	if results.size()>0 and not continued: return false
 	for side in range(1,states.size()): automate(side)
+	var projected={}
+	for c in cities.values(): projected[c.id]=yields_of(c)
 	for side in states.size():
 		var s=states[side]
 		var inc=totals(side)
@@ -359,7 +371,7 @@ func advance():
 		if side==0:
 			if level(s.science)>old: note("tech",level(s.science)-1)
 			if level(s.culture)>prev: note("civic",level(s.culture)-1)
-	for c in cities.values(): settle(c)
+	for c in cities.values(): settle(c,projected[c.id])
 	for u in units.values():
 		u.ap=2*speed(u.owner,u.k)
 		u.wait=false
@@ -408,11 +420,11 @@ func restore(file:String)->bool:
 	var data=f.get_buffer(size)
 	if f.get_pascal_string()!=data.hex_encode().sha256_text(): return false
 	var s=bytes_to_var(data)
-	if not (s is Dictionary) or s.get("version",0) not in [1,RULES]: return false
+	if not (s is Dictionary) or s.get("version",0) not in [1,2,RULES]: return false
 	for key in ["map","states","units","cities","turn","next","seen","events","results","continued"]:
 		if not s.has(key): return false
 	if not s.map is Dictionary or not s.map.get("width") in [60,72] or not s.map.get("height") in [40,48]: return false
-	if s.version==2 and (not s.has("memory") or not s.has("roads")): return false
+	if s.version>=2 and (not s.has("memory") or not s.has("roads")): return false
 	a.build(s.map)
 	prepare_maps()
 	turn=s.turn
@@ -424,6 +436,8 @@ func restore(file:String)->bool:
 	seen=s.seen
 	results=s.results
 	continued=s.continued
+	if s.version<3:
+		for c in cities.values(): c.areas={}
 	if s.version==1:
 		for c in cities.values(): Province.charter(self,c)
 		for u in units.values():
@@ -432,6 +446,8 @@ func restore(file:String)->bool:
 	else:
 		roads=s.roads
 		memory=s.memory
+		if s.version==2:
+			for m in memory: m.area=claim.duplicate()
 		for c in cities.values():
 			claim[c.p]=c.id
 			for p in c.plots: claim[p]=c.id
