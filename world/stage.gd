@@ -7,8 +7,8 @@ var target=Vector3.ZERO
 var focus=Vector3.ZERO
 var yaw=0.
 var rot=0.
-var zoom=10.
-var tilt=51.
+var zoom=8.65
+var tilt=46.
 var game
 var grid=false
 var models=preload("res://world/settlements.gd").new()
@@ -24,19 +24,19 @@ func build(sim,report=Callable()):
 	env.ambient_light_color=Color("#c3dbff")
 	env.ambient_light_energy=.48
 	env.ssao_enabled=true
-	env.ssao_radius=.45
-	env.ssao_intensity=2.4
+	env.ssao_radius=.32
+	env.ssao_intensity=3.0
 	env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
 	sky.environment=env
 	add_child(sky)
 	sun.light_color=Color("#fff0d5")
-	sun.light_energy=1.23
+	sun.light_energy=1.29
 	sun.shadow_enabled=true
 	sun.shadow_blur=1.5
 	sun.directional_shadow_max_distance=68.
 	sun.shadow_bias=.025
-	sun.shadow_normal_bias=1.15
-	sun.rotation_degrees=Vector3(-46,-48,0)
+	sun.shadow_normal_bias=.58
+	sun.rotation_degrees=Vector3(-41,-48,0)
 	add_child(sun)
 	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
 	cam.size=zoom
@@ -61,7 +61,7 @@ func toggle_grid():
 
 func zoom_at(pixel:Vector2,factor):
 	var viewport=cam.get_viewport().get_visible_rect().size
-	var next=clampf(zoom*factor,5.,29.)
+	var next=clampf(zoom*factor,3.5,29.)
 	pan((pixel-viewport*.5)*(zoom-next)/viewport.y)
 	zoom=next
 

@@ -51,16 +51,31 @@ func loft(center:Vector3,profile:Array,tone:Color,sides=8,rough=0.,phase=0.,stre
 		prev=pts
 
 func stone(p,size,color):
-	loft(p,[[-.4*size,.74*size,1],[.26*size,size,.87],[.74*size,.72*size,1.],[size,.01,1.12]],color,7,.33,.0,.81)
+	var a=rng.randf()*TAU
+	var lean=Vector3(.22,0.,.16)*size
+	var prev=[]
+	var radii=[]
+	for i in 10: radii.append(rng.randf_range(.76,1.17)*size)
+	for band in [[-.44,1.05,.68],[.12,1.07,.76],[.41,.94,.92],[.47,.84,.74],[.52,.91,1.],[.75,.69,.97],[.821,.56,1.19],[.883,.0,1.1]]:
+		var pts=[]
+		for i in 10:
+			var q=a+i*PI*.2
+			var h=band[0]+.171*cos(q+.5)+sin(3.*q)*.074
+			pts.append(p+Vector3(cos(q),0.,.74*sin(q))*radii[i]*band[1]+(lean+UP*size)*h)
+		if prev.size():
+			for i in 10:
+				var j=(i+1)%10
+				quad(prev[i],prev[j],pts[j],pts[i],color*band[2])
+		prev=pts
 
 func pine(snow=false):
 	loft(Vector3.ZERO,[[-.08,.043,1],[.53,.022,1]],WOOD,6)
-	var c=Color("#316241") if not snow else Color("#496e66")
+	var c=Color("#235b47") if not snow else Color("#496e66")
 	for i in 5:
-		var r=.220-i*.032
+		var r=.192-i*.027
 		loft(UP*(.12+i*.123),[[.0,.045,.8],[.018,r,.57],[.093,r*.82,.88],[.275,.008,1.17]],c.lightened(i*.029),11,.24,i*1.17)
 		# Independent flared branch fans break the canopy silhouette.
-		for j in 10:
+		for j in 12:
 			var d=X.rotated(UP,j*2.4+i*1.22)
 			var from=UP*(.265+i*.123)
 			var tip=from+d*r*rng.randf_range(1.04,1.42)-UP*r*.71
@@ -70,23 +85,31 @@ func pine(snow=false):
 			if snow: tone=Color("#c6dbdc")
 			tri(from,mid+side,tip,tone)
 			tri(from,tip,mid-side,tone.darkened(.12))
+			for k in [-1.,1.]:
+				var frond=tip.lerp(mid,.2)+side*k*.7
+				var top=mid+UP*.033
+				tri(from,top,frond,tone.lightened(.103))
+				tri(top,tip,frond,tone.lightened(.062))
 		if snow: loft(UP*(.205+i*.123),[[0.,r*.86,.84],[.048,r*.68,.88],[.205,.006,1.]],Color("#edf6ff"),9,.19)
 
 func crown(tropical=false):
 	loft(Vector3.ZERO,[[-.09,.045,1],[.49,.025,1]],WOOD,6)
-	var c=Color("#347240") if tropical else Color("#698b39")
+	var c=Color("#276f43") if tropical else Color("#668939")
 	for i in 6:
 		var p=UP*(.35+.09*sin(2.*i))+Vector3(cos(i*2.4),0,sin(i*2.4))*.149
 		if i==5: p=UP*.56
-		var r=.166 if tropical else .139
+		var r=.184 if tropical else .159
 		loft(p,[[-.10,.035,1],[-.043,r,.69],[.06,r,.94],[.139,r*.57,1.11],[.16,0.,1.17]],c.lightened(rng.randf()*.13),7,.26,i)
-		for j in 8:
+		for j in 13:
 			var d=X.rotated(UP,j*2.4+i*.83)
 			var pt=p+d*r*.82+UP*rng.randf_range(.051,.115)
 			var tangent=d.cross(UP)*.05
 			var leaf=(c.lightened(rng.randf()*.19))
 			tri(pt-tangent,pt+UP*.073,pt+d*.076,leaf)
 			tri(pt+d*.076,pt+UP*.073,pt+tangent,leaf.darkened(.07))
+			var t=pt+UP*.058
+			for axis in [-1.,1.]:
+				tri(t,t+axis*tangent-d*.027,t+axis*tangent*1.23+d*.048-UP*.021,leaf.lightened(.095))
 	if tropical:
 		for i in 11:
 			var d=X.rotated(UP,i*2.4)
@@ -105,7 +128,11 @@ func grass(dry=false,reeds=false):
 		var end=p+UP*rng.randf_range(.062,.147)*(2.3 if reeds else 1.)+tilt*.056
 		tri(p-tilt*.016,end,p+tilt*.016,c.lightened(rng.randf()*.26))
 		if reeds and i%4==0: tri(end-X*.012,end+UP*.07,end+X*.012,WOOD)
-		elif i%5==0: tri(end-Z*.016,end+X*.016+UP*.02,end+Z*.016,LINEN)
+		elif i%4==0:
+			var flower=LINEN if i==4 else (Color("#e4a138") if dry else Color("#dae9ff"))
+			for k in 4:
+				var d=X.rotated(UP,k*PI*.5)
+				tri(end,end+d*.018+UP*.013,end+d.cross(UP)*.016+UP*.012,flower)
 
 func home(p:Vector3,s:float,roof:Color,tower=false):
 	var w=.125*s

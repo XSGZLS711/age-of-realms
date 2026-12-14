@@ -1,7 +1,7 @@
 extends RefCounted
 const Atlas=preload("res://core/atlas.gd")
-const PALETTE=["#438a91","#7fb399","#95b95a","#d1b25d","#537d45","#40754a","#968774","#97a459","#e2bb72","#dbe6e5","#689160"]
-const HEIGHT=[-0.93,-0.38,0.17,0.16,0.235,0.205,1.98,0.61,0.22,0.23,0.095]
+const PALETTE=["#438a91","#7fb399","#9aba59","#dcb45b","#51753c","#397547","#968774","#97a459","#e2bb72","#dbe6e5","#689160"]
+const HEIGHT=[-0.93,-0.38,0.17,0.16,0.235,0.205,2.07,0.61,0.22,0.23,0.095]
 const SX=14
 const SZ=12
 const STEP=Vector2(Atlas.DX/SX,1.5/SZ)
@@ -107,6 +107,9 @@ func generate(game,holder,report=Callable()):
 			colors[idx]=c*(1.+.145*noise+.08*ridges+.044*grain)
 			var rugged=smoothstep(.24,1.4,h)
 			h+=noise*.116+ridges*.054+grain*.025+(.29*grain+.51*ridges+.28*noise)*rugged
+			if h>.71:
+				var gully=1.-absf(peaks.get_noise_2d(p.x*.95+noise*.39,p.y*1.4+noise*.32))
+				h+=smoothstep(.71,1.66,h)*(.52*gully*gully-.235+.15*grain)
 			if channel[idx]>0.: h=minf(h,lerpf(.29,-.19,channel[idx])+.02*grain)
 			heights[idx]=h
 	var earth=mat(preload("res://world/earth.gdshader"))

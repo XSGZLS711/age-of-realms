@@ -1,5 +1,5 @@
 extends Node3D
-const Model=preload("res://world/craft.gd")
+const Model=preload("res://world/landmarks.gd")
 var terrain
 var game
 var meshes=[]
@@ -12,6 +12,9 @@ var fields={}
 var links={}
 var thickets={}
 var sailors={}
+var wards={}
+var engines={}
+var coasters={}
 var at_sea={}
 var clock=0.
 const PAINT=[Color("#155274"),Color("#a04730"),Color("#336443"),Color("#c5772d")]
@@ -49,7 +52,7 @@ func populate(s,g,report=Callable()):
 			await get_tree().process_frame
 		var b=a.biome[i]
 		if b==a.SEA: continue
-		var count=[0,3,23,22,21,25,9,13,5,6,21][b]
+		var count=[0,3,39,39,22,26,14,16,6,9,22][b]
 		for k in count:
 			var p=a.pos[i]+Vector2.from_angle(r.randf()*TAU)*(.28+.64*sqrt(r.randf()))
 			var h=s.height(p)
@@ -63,10 +66,12 @@ func populate(s,g,report=Callable()):
 					h=-.084
 				a.MEADOW:
 					if k<2: kind=2
+					else: size*=1.45
 				a.STEPPE:
 					kind=5 if k else 2
 					if k==0: size*=.61
-				a.FOREST: kind=0 if r.randf()<.69 else 2
+					else: size*=1.38
+				a.FOREST: kind=0 if r.randf()<.57 else 2
 				a.JUNGLE: kind=3 if k%3 else 2
 				a.PEAK:
 					kind=7
@@ -118,14 +123,23 @@ func town(c):
 	var center=terrain.anchor(c.p)
 	var roof=[Color("#bc4821"),Color("#39596b"),Color("#634831"),Color("#c5772d")][c.owner]
 	clear_site(c.p,center,.89)
-	kit.villa(Vector3.ZERO,1.26,roof,-.25,true)
-	var count=10+c.pop*2+c.built.size()
-	for i in count:
-		var d=Vector2.from_angle(i*2.39996)*(.291+.104*sqrt(i))
+	kit.rng.seed=c.id*472
+	kit.palace(c.pop,PAINT[c.owner])
+	var count=7+mini(17,c.pop*2+c.built.size())
+	var placed=[]
+	for i in 46:
+		if placed.size()>=count: break
+		var angle=i*2.39996+c.owner*.54
+		var d=Vector2.from_angle(angle)*(.423+.068*sqrt(i))
 		var p=Vector2(center.x,center.z)+d
-		if terrain.height(p)<.04: continue
-		var scale=.72+.21*sin(i*21.3)
-		kit.villa(terrain.point(p)-center,scale,roof.lightened(.11*sin(i)),i*1.83,i==11)
+		if p.distance_to(game.a.pos[c.p])>.87 or terrain.height(p)<.047: continue
+		if placed.any(func(x):return x.distance_to(p)<.207): continue
+		var at=terrain.point(p)-center
+		var scale=.71+.187*sin(i*21.3)
+		var tower=placed.size() in [2,8] and c.pop>2
+		kit.villa(at,scale,roof.lightened(.11*sin(i)),PI*.5-angle,tower)
+		if i%3==1: kit.cypress(at+kit.radial(angle+.6)*.126,.64+.18*sin(i))
+		placed.append(p)
 	# Quays and raised walks span the carved riverbed.
 	if game.a.river[c.p]>=0:
 		var at=game.a.pos[c.p]
@@ -153,7 +167,7 @@ func town(c):
 	smoke_mat.shader=preload("res://world/smoke.gdshader")
 	puff.material=smoke_mat
 	smoke.mesh=puff
-	smoke.position=Vector3(.10,.67,.03)
+	smoke.position=Vector3(.32,.59,.095)
 	smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(smoke)
 	return n
@@ -173,7 +187,88 @@ func install(kit):
 	add_child(node)
 	return node
 
+func mount(parent,kit,point):
+	var model=MeshInstance3D.new()
+	model.mesh=kit.mesh()
+	model.material_override=still
+	model.position=point
+	parent.add_child(model)
+	return model
+
+func raise_ward(p,kind,owner):
+	var origin=terrain.anchor(p)
+	var kit=Model.new()
+	kit.rng.seed=p*32+41
+	if kind>0: clear_site(p,origin,.693)
+	var root=Node3D.new()
+	add_child(root)
+	root.position=origin
+	match kind:
+		7:
+			kit.mill()
+			var wheel=Model.new()
+			wheel.wheel()
+			engines[p]=mount(root,wheel,Vector3(.0,.211,.181))
+			var plot=Model.new()
+			plot.field_plot(terrain,p)
+			if not plot.verts.is_empty(): mount(root,plot,-origin)
+		8:
+			kit.academy()
+			var sky=Model.new()
+			sky.orrery()
+			engines[p]=mount(root,sky,Vector3(.0,.731,.0))
+			engines[p].rotation.z=.41
+		9:
+			kit.beacon(PAINT[owner])
+			var boat=MeshInstance3D.new()
+			boat.mesh=sailors[owner]
+			boat.material_override=still
+			boat.scale=Vector3.ONE*.54
+			root.add_child(boat)
+			coasters[p]=boat
+			# Berth faces navigable water, independent of camera heading.
+			for q in game.a.near[p]:
+				if game.a.biome[q]<=game.a.REEF:
+					var d=game.a.pos[q]-game.a.pos[p]
+					root.rotation.y=atan2(d.x,d.y)
+					break
+		10:
+			kit.foundry()
+			var plume=MeshInstance3D.new()
+			var puff=QuadMesh.new()
+			puff.size=Vector2(.81,1.24)
+			var mat=ShaderMaterial.new()
+			mat.shader=preload("res://world/smoke.gdshader")
+			puff.material=mat
+			plume.mesh=puff
+			plume.position=Vector3(.17,1.324,-.217)
+			plume.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(plume)
+		11: kit.theater()
+		_: kit.stakes(PAINT[owner])
+	if kind in [8,10,11]:
+		for j in 6:
+			var r=kit.radial(PI*j*.33333+.379)*.583
+			var loc=terrain.point(Vector2(origin.x+r.x,origin.z+r.z))
+			if loc.y>.02: kit.cypress(loc-origin,.58+.25*sin(j))
+	mount(root,kit,Vector3.ZERO)
+	return root
+
+func districts():
+	var known=game.memory[0]
+	for p in wards.keys():
+		if wards[p][1]!=known.area[p]:
+			wards[p][0].queue_free()
+			wards.erase(p)
+			engines.erase(p)
+			coasters.erase(p)
+	for p in game.a.n:
+		var k=known.area[p]
+		if k and not wards.has(p):
+			wards[p]=[raise_ward(p,k,game.cities[known.town[p]].owner),k]
+
 func infrastructure():
+	districts()
 	var a=game.a
 	var worked={}
 	for c in game.cities.values():
@@ -216,6 +311,13 @@ func outfit(id,p):
 
 func _process(dt):
 	clock+=dt
+	for p in engines:
+		if wards[p][1]==7: engines[p].rotation.x=clock*1.31
+		else: engines[p].rotation.y=clock*.44
+	for p in coasters:
+		var ship=coasters[p]
+		ship.position=Vector3(.295*sin(clock*.27),.012+.015*sin(clock*1.54),.66+.074*sin(clock*.45))
+		ship.rotation=Vector3(.075*sin(clock*1.28),-.28,.051*cos(clock*1.47))
 	for id in at_sea:
 		var node=party_nodes[id]
 		var phase=clock*1.9+id*2.5
