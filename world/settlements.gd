@@ -15,6 +15,8 @@ var sailors={}
 var wards={}
 var engines={}
 var coasters={}
+var pruned=[]
+var permanent={}
 var at_sea={}
 var clock=0.
 const PAINT=[Color("#155274"),Color("#a04730"),Color("#336443"),Color("#c5772d")]
@@ -37,7 +39,7 @@ func populate(s,g,report=Callable()):
 				for j in 5:
 					var tone=[Color("#847e6e"),Color("#bf8954"),Color("#97c7da")][i-7]
 					m.stone(Vector3(.11*sin(j*2.4),-.02,.11*cos(j*2.4)),.058+.038*j,tone)
-			10,11: m.caravan(i==10)
+			10,11: m.expedition(i==10)
 		meshes.append(m.mesh())
 	for side in g.states.size():
 		var boat=Model.new()
@@ -178,6 +180,7 @@ func clear_site(p,center,radius):
 	for q in [p]+game.a.near[p]:
 		for record in thickets.get(q,[]):
 			if record[2].distance_to(pos)<radius:
+				permanent[record[2]]=true
 				record[0].set_instance_transform(record[1],Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.005),Vector3(record[2].x,-1.5,record[2].y)))
 
 func install(kit):
@@ -253,6 +256,36 @@ func raise_ward(p,kind,owner):
 			var loc=terrain.point(Vector2(origin.x+r.x,origin.z+r.z))
 			if loc.y>.02: kit.cypress(loc-origin,.58+.25*sin(j))
 	mount(root,kit,Vector3.ZERO)
+	if kind==9:
+		var pier=Model.new()
+		var to=game.a.pos[p]
+		var nearest=INF
+		for q in game.a.near[p]:
+			var loc=game.a.pos[q]
+			var h=terrain.height(loc)
+			if h<.05: continue
+			var d=loc.distance_to(game.a.pos[game.cities[game.memory[0].town[p]].p])
+			if d<nearest:
+				to=loc
+				nearest=d
+		var dir=(to-game.a.pos[p]).normalized()
+		var cross=dir.orthogonal()
+		var last=Vector3.ZERO
+		for j in 28:
+			var at=game.a.pos[p].lerp(to,.156+j*.029)
+			var v=terrain.point(at)
+			var pier_height=maxf(.105,v.y+.027)
+			var pt=Vector3(at.x,pier_height,at.y)
+			var normal=Vector3(cross.x,0.,cross.y)*.114
+			pier.beam(pt-normal,pt+normal,.033,kit.OAK if j%2 else kit.PALE,6)
+			if j%4==0:
+				for side in [-1.,1.]:
+					var head=pt+normal*side+Vector3.UP*.078
+					pier.beam(head-Vector3.UP*.235,head,.015,kit.WOOD)
+					if j>0: pier.beam(last+normal*side+Vector3.UP*.078,head,.009,kit.WOOD)
+				last=pt
+			if v.y>.095 and j>7: break
+		if pier.verts.size(): install(pier)
 	if kind>0 and kind!=9:
 		var a=game.a
 		var town=game.cities[game.memory[0].town[p]]
@@ -261,6 +294,7 @@ func raise_ward(p,kind,owner):
 		var d=(u-v).normalized()
 		var lane=Model.new()
 		var previous=[]
+		var hamlet=0
 		for i in 19:
 			var mid=v.lerp(u,i/18.)+d.orthogonal()*.07*sin(i*PI/9)
 			var row=[]
@@ -271,7 +305,19 @@ func raise_ward(p,kind,owner):
 				lane.top(previous[0],previous[1],row[1],row[0],Color("#d0ac73").darkened(.03*(i%3)))
 				for k in 2: lane.beam(previous[k],row[k],.009,kit.SLATE,4)
 			previous=row
-			clear_site(p,terrain.point(mid),.168)
+			clear_site(p,terrain.point(mid),.227)
+			if i in [6,10,14] and hamlet<2:
+				for flank in [-1.,1.]:
+					var doorstep=mid+flank*d.orthogonal()*(.236+.046*sin(p*i))
+					if terrain.height(doorstep)<.071: continue
+					var house=terrain.point(doorstep)
+					if house.distance_to(origin)<.635 or house.distance_to(terrain.anchor(town.p))<.71: continue
+					var other=a.closest(doorstep)
+					if other<0 or game.claim[other]!=town.id: continue
+					if game.memory[0].area[other] and other!=p: continue
+					clear_site(p,house,.20)
+					lane.villa(house,.71+.098*sin(i),Color("#b94424"),-d.angle()+.14)
+					hamlet+=1
 		if lane.verts.size(): mount(root,lane,-origin)
 	return root
 
@@ -347,7 +393,44 @@ func _process(dt):
 		if not node.get_meta("in_transit",false):
 			node.position.y=terrain.anchor(at_sea[id]).y+.022+.013*sin(phase)
 
+# Temporarily open the canopy around parties without clearing the forest when they leave.
+func place_party(u):
+	var a=game.a
+	var p=u.p
+	var at=terrain.anchor(p)
+	if a.biome[p]<=a.REEF or not game.visible[0][p]: return at
+	var center=a.pos[p]
+	var best=-999.
+	var location=Vector2(at.x,at.z)
+	var developed=game.memory[0].pop[p]>0 or game.memory[0].area[p]!=0
+	for i in 21:
+		var cand=location if i==0 else center+Vector2.from_angle(i*2.39996)*(.635 if developed else .433)
+		var h=terrain.height(cand)
+		var low=h
+		var high=h
+		for j in 6:
+			var height=terrain.height(cand+Vector2.from_angle(j*PI/3.)*.32)
+			low=minf(low,height)
+			high=maxf(high,height)
+		var away=cand.distance_to(location)
+		var mark=4.*minf(low,.086)-1.6*(high-low)+(.76*away if developed else -.43*away)
+		if mark>best:
+			best=mark
+			at=Vector3(cand.x,maxf(.028,h+.46*(high-h)),cand.y)
+	for q in [p]+a.near[p]:
+		for entry in thickets.get(q,[]):
+			if entry[2].distance_to(Vector2(at.x,at.z))>.542 or permanent.has(entry[2]): continue
+			var mm=entry[0]
+			var t=mm.get_instance_transform(entry[1])
+			pruned.append([mm,entry[1],t,entry[2]])
+			t.basis=t.basis.scaled(Vector3.ONE*.22)
+			mm.set_instance_transform(entry[1],t)
+	return at
+
 func sync():
+	for rec in pruned:
+		if not permanent.has(rec[3]): rec[0].set_instance_transform(rec[1],rec[2])
+	pruned.clear()
 	terrain.reveal(game)
 	for id in party_nodes.keys():
 		if not game.units.has(id):
@@ -374,7 +457,8 @@ func sync():
 			party_nodes[u.id]=n
 		var node=party_nodes[u.id]
 		outfit(u.id,u.p)
-		node.position=terrain.anchor(u.p)
+		node.position=place_party(u)
+		node.set_meta("camp",node.position)
 		node.visible=game.visible[0][u.p]>0
 
 func march(id,route):
@@ -385,7 +469,7 @@ func march(id,route):
 	var tween=create_tween()
 	for i in range(1,route.size()):
 		var start=terrain.anchor(route[i-1])
-		var end=terrain.anchor(route[i])
+		var end=node.get_meta("camp") if i==route.size()-1 else terrain.anchor(route[i])
 		tween.tween_property(node,"position",start.lerp(end,.5)+Vector3.UP*.13,.095)
 		tween.tween_callback(outfit.bind(id,route[i]))
 		tween.tween_property(node,"position",end,.095)

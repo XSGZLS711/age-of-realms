@@ -7,7 +7,7 @@ func _init():
 	var surface=preload("res://world/surface.gd").new()
 	var node=Node3D.new()
 	await surface.generate(game,node)
-	var names=["boat","bridge","croft","town","forest","mill","wheel","academy","orrery","beacon","theater","foundry","works","palace"]
+	var names=["boat","bridge","croft","town","forest","mill","wheel","academy","orrery","beacon","theater","foundry","works","palace","mule","scout"]
 	for key in names:
 		var model=Kit.new()
 		match key:
@@ -15,6 +15,8 @@ func _init():
 			"bridge": model.strip(surface,862,861)
 			"croft": model.field_plot(surface,920)
 			"town": model.villa(Vector3.ZERO,1.,Color("#bc4821"),.12,true)
+			"mule": model.expedition(false)
+			"scout": model.expedition(true)
 			"mill": model.mill()
 			"wheel": model.wheel()
 			"academy": model.academy()

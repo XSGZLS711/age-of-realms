@@ -241,3 +241,66 @@ func stakes(tone):
 	for j in 6: beam(X*-.16+UP*.061+Z*j*.04,X*.146+UP*.061+Z*j*.04,.021,OAK)
 	beam(-Z*.15,-Z*.15+UP*.54,.012,BRASS)
 	drape(-Z*.132+UP*.53,Z,.146,.184,tone)
+
+# A two-sided draft harness and pack animal. The head and neck are separately
+# angled so that the silhouette reads from the orthographic camera.
+func mule(p):
+	var chestnut=Color("#915632")
+	var dark=Color("#432d23")
+	loft(p,[[.132,0.,1],[.164,.068,.78],[.22,.092,.97],[.265,.071,1.06],[.282,.031,1.13],[.287,0,1]],chestnut,12,.035,0,1.71)
+	for i in [-1.,1.]:
+		for j in [-1.,1.]:
+			var hip=p+Vector3(.041*i,.19,.093*j)
+			var knee=hip+Vector3(.009*i,-.096,.021*i*j)
+			var foot=p+Vector3(.057*i,.01,j*.115+.014*i)
+			beam(hip,knee,.023,chestnut,7)
+			beam(knee,foot,.014,dark,6)
+			loft(foot,[[-.008,.023,.54],[.021,.019,1],[.023,.001,1]],dark,7)
+	var poll=p+Vector3(.012,.351,.157)
+	var nose=p+Vector3(.026,.29,.251)
+	beam(p+UP*.205+Z*.08,poll,.061,chestnut,8)
+	beam(p+UP*.267+Z*.064,poll+UP*.021-Z*.025,.026,dark)
+	beam(poll,nose,.057,chestnut,10)
+	loft(nose,[[-.042,.01,.76],[0.,.046,1],[.034,.032,1],[.038,.0,1]],PALE,9)
+	for side in [-1.,1.]:
+		var ear=poll+X*side*.028+UP*.025
+		var eye=poll+X*side*.05+Z*.034
+		loft(ear,[[0.,.018,1],[.047,.015,.91],[.092,.0,1]],dark,6)
+		loft(eye,[[-.01,.0,1],[.002,.011,1],[.012,.0,.8]],SHADE,5)
+		beam(eye-UP*.013,nose+X*side*.049,.008,WOOD)
+		beam(nose+X*side*.049,p+X*side*.11-Z*.196+UP*.197,.006,WOOD)
+	beam(nose-X*.052+Z*.036,nose+X*.052+Z*.036,.009,BRASS)
+	beam(p+UP*.241-Z*.147,p+UP*.078-Z*.196,.016,dark)
+	loft(p,[[.191,.098,1],[.239,.095,1],[.285,.064,.94],[.295,.0,1]],BLUE,10,.0,.0,.77)
+	beam(p-X*.098+UP*.243,p+X*.098+UP*.243,.044,OAK)
+	for i in [-1.,1.]: beam(p+X*i*.11+UP*.201,p+X*i*.11-Z*.338+UP*.152,.009,WOOD)
+
+func expedition(scout):
+	caravan(scout)
+	if not scout:
+		mule(Z*.395)
+		var q=Z*.244
+		for n in 14:
+			var a=n*PI/14.
+			var b=(n+1)*PI/14.
+			var v=q+Vector3(.164*cos(a),.212+.167*sin(a),0.)
+			var w=q+Vector3(.164*cos(b),.212+.167*sin(b),0.)
+			beam(v,w,.008,PALE,5)
+			tri(v,w,q+UP*.216,Color("#a87344") if n%3 else WOOD)
+		for k in 4:
+			var y=.099+.029*k
+			beam(Vector3(-.17,y,.25),Vector3(.17,y,.25),.016,OAK)
+		for j in [-1.,1.]:
+			for side in [-1.,1.]:
+				var hub=X*.205*side+Z*.154*j+UP*.098
+				ring(hub,X,.089,.011,WOOD,14)
+				for i in 9: beam(hub,hub+Z.rotated(X,TAU*i/9.)*.086,.006,OAK)
+	else:
+		mule(Vector3(-.052,0.,-.405))
+		for v in [-X*.13,X*.12-Z*.12]:
+			beam(v+Vector3(-.085,.284,.018),v+Vector3(-.115,.243,.076),.025,PALE)
+			beam(v+Vector3(-.115,.243,.076),v+Vector3(.105,.272,.067),.031,LINEN,8)
+			quad(v-X*.06+UP*.296+Z*.08,v+X*.076+UP*.285+Z*.08,v+X*.068+UP*.179+Z*.124,v-X*.076+UP*.191+Z*.119,PALE)
+			for side in [-1.,1.]:
+				beam(v+UP*.29+X*.081*side,v+UP*.35+X*.1*side,.011,GILT)
+	yaw_from(0,Vector3.ZERO,.98)
