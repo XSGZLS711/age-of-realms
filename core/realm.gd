@@ -515,20 +515,34 @@ func save_game(file:String)->bool:
 	check.close()
 	if not verified: return false
 	var full=ProjectSettings.globalize_path(file)
-	if FileAccess.file_exists(file):
-		if DirAccess.rename_absolute(full,full+".bak")!=OK: return false
+	# A recovered slot may have a missing or damaged primary. Never replace
+	# the last verified checkpoint with the corrupt file that we rejected.
+	var rotate=not read_payload(file).is_empty()
+	if rotate and DirAccess.rename_absolute(full,full+".bak")!=OK: return false
 	if DirAccess.rename_absolute(full+".tmp",full)==OK: return true
-	DirAccess.rename_absolute(full+".bak",full)
+	if rotate: DirAccess.rename_absolute(full+".bak",full)
 	return false
 
-func restore(file:String)->bool:
-	if not FileAccess.file_exists(file): return false
+static func read_payload(file:String)->PackedByteArray:
+	if not FileAccess.file_exists(file): return PackedByteArray()
 	var f=FileAccess.open(file,FileAccess.READ)
-	if f==null or f.get_length()<72 or f.get_length()>8388608: return false
-	var size=f.get_32()
-	if size+72!=f.get_length(): return false
-	var data=f.get_buffer(size)
-	if f.get_pascal_string()!=data.hex_encode().sha256_text(): return false
+	if f==null or f.get_length()<72 or f.get_length()>8388608: return PackedByteArray()
+	var length=f.get_32()
+	if length+72!=f.get_length(): return PackedByteArray()
+	var data=f.get_buffer(length)
+	if f.get_32()!=64 or f.get_buffer(64).get_string_from_ascii()!=data.hex_encode().sha256_text():
+		return PackedByteArray()
+	return data
+
+static func slot_time(file:String)->int:
+	for suffix in ["",".bak"]:
+		if FileAccess.file_exists(file+suffix):
+			return FileAccess.get_modified_time(file+suffix)
+	return -1
+
+func restore(file:String)->bool:
+	var data=read_payload(file)
+	if data.is_empty(): return false
 	var s=bytes_to_var(data)
 	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,RULES]: return false
 	for key in ["map","states","units","cities","turn","next","seen","events","results","continued"]:

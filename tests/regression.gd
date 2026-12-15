@@ -21,6 +21,14 @@ func _init():
 	var other=Realm.new()
 	assert(not other.restore(path))
 	assert(other.restore(path+".bak") and other.snapshot()==saved)
+	var backup=FileAccess.get_sha256(path+".bak")
+	assert(other.save_game(path) and Realm.new().restore(path))
+	assert(FileAccess.get_sha256(path+".bak")==backup)
+	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(path))==OK)
+	assert(Realm.slot_time(path)==FileAccess.get_modified_time(path+".bak"))
+	assert(Realm.new().restore(path+".bak"))
+	assert(other.save_game(path) and FileAccess.get_sha256(path+".bak")==backup)
+	print("PASS backup remains available when the primary is missing or corrupt")
 	for i in 78:
 		if other.results.size(): other.continued=true
 		other.advance()

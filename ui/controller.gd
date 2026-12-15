@@ -22,11 +22,13 @@ func _ready():
 	queue_redraw()
 
 func update_files():
-	saved=FileAccess.file_exists(primary_auto)
-	manual=FileAccess.file_exists(primary_manual)
-	chapter_saved=FileAccess.file_exists(chapter_auto)
-	chapter_manual=FileAccess.file_exists(chapter_slot)
-	chapter_latest=chapter_saved and (not saved or FileAccess.get_modified_time(chapter_auto)>=FileAccess.get_modified_time(primary_auto))
+	var normal=Game.slot_time(primary_auto)
+	var chapter=Game.slot_time(chapter_auto)
+	saved=normal>=0
+	manual=Game.slot_time(primary_manual)>=0
+	chapter_saved=chapter>=0
+	chapter_manual=Game.slot_time(chapter_slot)>=0
+	chapter_latest=chapter_saved and chapter>=normal
 
 func _draw():
 	hits.clear()
@@ -96,12 +98,13 @@ func loading_status(value):
 
 func begin(path="",chapter=false):
 	var next=Game.new()
+	var recovered=false
 	if not path.is_empty():
 		if not next.restore(path):
 			if not next.restore(path+".bak"):
 				toast(tr2("无法读取该存档","Could not open this save"))
 				return
-			toast(tr2("已恢复上一次备份","Restored previous backup"))
+			recovered=true
 	show_panel("")
 	progress=0.
 	page="loading"
@@ -157,6 +160,7 @@ func begin(path="",chapter=false):
 		stage.look(tile,true)
 	refresh_view()
 	if path=="": save_slot(autosave)
+	if recovered: toast(tr2("已恢复上一次备份","Restored previous backup"))
 	if game.results.size() and not game.continued: show_panel("finish")
 
 func end_turn():
