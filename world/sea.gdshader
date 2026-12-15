@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled;
 #include "atlas.gdshaderinc"
 uniform bool show_grid=false;
+uniform float dusk : hint_range(0.,1.) = 0.;
 void vertex(){
 	wp=VERTEX;
 	VERTEX.y+=.008*sin(TIME*1.4+VERTEX.x*6.+VERTEX.z*4.);
@@ -36,6 +37,11 @@ void fragment(){
 	float ripples=sin(depth*76.-TIME*2.3+chop*6.);
 	c+=vec3(.29,.40,.36)*(1.-.68*lake)*max(foam*(.48+.68*reflection),(1.-smoothstep(.12,.28,depth))*smoothstep(.65,.98,ripples)*band);
 	c+=vec3(.25,.34,.33)*smoothstep(.76,.96,chop)*(.45+.55*ink(p*.75+vec2(t*.3)));
+	// This material is unlit, so daylight alone cannot dim the shore.
+	// Use linear light for the falloff, retaining a narrow band of glints.
+	float moon=smoothstep(.73,.96,reflection)*smoothstep(.4,.82,drift);
+	vec3 evening=c*vec3(.078,.127,.235)+vec3(.043,.083,.125)*moon;
+	c=mix(c,evening,dusk);
 	if (show_grid) c=mix(c,vec3(.82,.90,.75),.4*(1.-smoothstep(.003,.025,hex_line(p))));
 	float edge=ink(p*3.8)*.44+ink(p*9.5)*.32+ink(p*39.)*.24;
 	ALBEDO=mix(chart(p)*.79,tint(c,f),smoothstep(.23,.48,f.x+.24*(edge-.5)));

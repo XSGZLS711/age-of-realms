@@ -12,6 +12,7 @@ var channel=PackedFloat32Array()
 var current=PackedFloat32Array()
 var colors=PackedColorArray()
 var mats=[]
+var sea_material:ShaderMaterial
 var texture:ImageTexture
 var a
 var root:Node3D
@@ -114,10 +115,10 @@ func generate(game,holder,report=Callable()):
 			if channel[idx]>0.: h=minf(h,lerpf(.29,-.19,channel[idx])+.02*grain)
 			heights[idx]=h
 	var earth=mat(preload("res://world/earth.gdshader"))
-	var sea=mat(preload("res://world/sea.gdshader"))
+	sea_material=mat(preload("res://world/sea.gdshader"))
 	for iz in range(0,nz-1,120):
 		for ix in range(0,nx-1,140):
-			chunk(ix,iz,mini(141,nx-ix),mini(121,nz-iz),earth,sea)
+			chunk(ix,iz,mini(141,nx-ix),mini(121,nz-iz),earth,sea_material)
 			if report.is_valid():
 				report.call(.44+.36*(float(iz)+120.*ix/nx)/nz)
 				await root.get_tree().process_frame

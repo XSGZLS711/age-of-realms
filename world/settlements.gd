@@ -232,7 +232,8 @@ func raise_ward(p,kind,owner):
 	var origin=terrain.anchor(p)
 	var kit=Model.new()
 	kit.rng.seed=p*32+41
-	if kind>0: clear_site(p,origin,.848)
+	if kind>0:
+		clear_site(p,origin,1.09 if kind in [7,8,10,11] else .85)
 	var root=Node3D.new()
 	add_child(root)
 	root.position=origin
@@ -334,7 +335,7 @@ func raise_ward(p,kind,owner):
 				lane.top(previous[0],previous[1],row[1],row[0],Color("#d0ac73").darkened(.03*(i%3)))
 				for k in 2: lane.beam(previous[k],row[k],.009,kit.SLATE,4)
 			previous=row
-			clear_site(p,terrain.point(mid),.227)
+			clear_site(a.closest(mid),terrain.point(mid),.27)
 			if i in [6,10,14] and hamlet<2:
 				for flank in [-1.,1.]:
 					var doorstep=mid+flank*d.orthogonal()*(.236+.046*sin(p*i))
@@ -344,7 +345,7 @@ func raise_ward(p,kind,owner):
 					var other=a.closest(doorstep)
 					if other<0 or game.claim[other]!=town.id: continue
 					if game.memory[0].area[other] and other!=p: continue
-					clear_site(p,house,.20)
+					clear_site(other,house,.32)
 					lane.villa(house,.71+.098*sin(i),Color("#b94424"),-d.angle()+.14)
 					hamlet+=1
 		if lane.verts.size(): mount(root,lane,-origin)
@@ -430,6 +431,7 @@ func _process(dt):
 	if not is_equal_approx(night,glow_target):
 		night=move_toward(night,glow_target,dt*.78)
 		still.set_shader_parameter("lamps",night)
+		terrain.sea_material.set_shader_parameter("dusk",night)
 	for id in traffic:
 		var t=traffic[id]
 		if not t[0].is_visible_in_tree(): continue
