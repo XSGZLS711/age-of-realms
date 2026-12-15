@@ -92,6 +92,7 @@ static func resolve(g):
 	for k in winners:
 		var victor=winners[k]
 		victor.built.append(k)
+		victor.sites.erase(victor.areas[k])
 		victor.queue.pop_front()
 		victor.work-=g.COST[k]
 		g.note("wonder",k,victor.owner)

@@ -45,6 +45,7 @@ static func conquer(g,i,c):
 	c.loyalty=40
 	c.queue.clear()
 	c.work=0
+	c.crew={}
 	for k in c.areas.keys():
 		if k not in c.built: c.areas.erase(k)
 	for p in [c.p]+c.plots:

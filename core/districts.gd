@@ -36,6 +36,7 @@ static func valid(g,c,k,p):
 	if k not in KINDS and k not in Wonders.IDS: return false
 	if c.areas.has(k) or c.queue.size()>=5: return false
 	if k in KINDS and used(c)>=capacity(c): return false
+	if c.crew.get("p",-1)==p: return false
 	if not c.plots.has(p) or g.claim[p]!=c.id or c.locks.has(p) or p in c.areas.values(): return false
 	if k in Wonders.IDS: return Wonders.available(g,c,k) and Wonders.terrain(g,c,k,p)
 	var a=g.a
@@ -76,8 +77,9 @@ static func output(g,c,k,p):
 	row[AXIS[k-7]]=[3,3,5,2,3][k-7]+adjacency(g,c,k,p)
 	return row
 
-static func mood(g,c):
-	var luxury=g.workforce(c).any(func(p):return g.a.goods[p]==3)
+static func mood(g,c,staff=null):
+	if staff==null: staff=g.workforce(c)
+	var luxury=staff.any(func(p):return g.a.goods[p]==3)
 	var s=g.states[c.owner]
 	var extra=s.perks.get("spirit",0)+int(s.cargo[1]>0)*5 if g.saga else 0
 	return clampi(74+extra+12*int(20 in c.built)+g.Mandates.morale(g,c)-c.pop*4+8*int(luxury)+5*int(g.linked.has(c.id))+18*int(c.built.has(STAGE))-12*int(c.built.has(KILN)),0,100)
@@ -89,10 +91,15 @@ static func ledger(g,c):
 	var b=c.built
 	var home=Vector3i(3,2,1)+g.a.income(c.p)
 	var labor=Vector3i(-c.pop,0,0)
-	for p in g.workforce(c): labor+=g.a.income(p)
+	var research=0
+	var staff=g.workforce(c)
+	for p in staff:
+		labor+=g.Field.value(g,c,p)
+		if c.use_mode==1 and c.sites.has(p) and c.sites[p].days>=g.Field.MATURITY: research+=1
+	if not c.crew.is_empty(): labor.y-=1
 	var table=[
 		[home.x,home.y,home.z,1,1],
-		[labor.x,labor.y,labor.z,c.pop,0],
+		[labor.x,labor.y,labor.z,c.pop+research,0],
 		[2*int(b.has(0)),3*int(b.has(1)),4*int(b.has(2)),4*int(b.has(3)),3*int(b.has(6))],
 		[int(not g.saga and c.owner==3),int(tech>=3)+int(not g.saga and c.owner==1)+int(civ>=4),int(not g.saga and c.owner==0)+int(civ>=2)+int(civ>=3)+int(tech>=5),int(civ>=5),int(not g.saga and c.owner==2)+int(civ>=1)],
 		[0,1,2,0,0] if g.linked.has(c.id) else [0,0,0,0,0],
@@ -104,7 +111,7 @@ static func ledger(g,c):
 		var v=output(g,c,k,c.areas[k])
 		for i in 5: table[5][i]+=v[i]
 	if g.saga: g.Crown.bonuses(g,c,table)
-	var joy=mood(g,c)
+	var joy=mood(g,c,staff)
 	if joy<45: table[6]=[-2,-2,0,0,0]
 	elif joy>=82: table[6]=[0,1,0,0,1]
 	var total=[0,0,0,0,0]

@@ -24,11 +24,12 @@ func _init():
 	cases.append_array(OS.get_cmdline_user_args())
 	for path in cases:
 		var g=Game.new()
+		var was_five=bytes_to_var(g.read_payload(path)).version==5
 		assert(g.restore(path))
-		assert(g.snapshot().version==5 and not g.Wonders.enabled(g) and g.memory[0].turn[g.units[2].p]==g.turn)
+		assert(g.snapshot().version==6 and not g.fields and g.Wonders.enabled(g)==was_five and g.memory[0].turn[g.units[2].p]==g.turn)
 		assert(g.units[2].route is Array and g.units[2].ap<=2*g.speed(0,4))
 		assert(g.advance() and g.save_game("user://converted.save"))
 		var copy=Game.new()
 		assert(copy.restore("user://converted.save") and copy.snapshot()==g.snapshot())
-		print("PASS migrated legacy -> v5, advanced and reopened turn ",copy.turn)
+		print("PASS migrated legacy -> v6, advanced and reopened turn ",copy.turn)
 	quit()

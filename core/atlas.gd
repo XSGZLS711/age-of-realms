@@ -55,13 +55,19 @@ func closest(p:Vector2)->int:
 			d=pos[j].distance_squared_to(p)
 	return best
 
+# Immutable, geometry-only neighborhoods. Reused by sight and route scoring.
+var circles={}
 func radius(i:int,r:int)->Array:
+	var key_id=i+r*n
+	if circles.has(key_id): return circles[key_id]
 	var a=[]
 	var y=i/w
 	for v in range(maxi(y-r,0),mini(y+r+1,h)):
 		for u in range(maxi(i%w-r,0),mini(i%w+r+1,w)):
 			var j=v*w+u
 			if distance(i,j)<=r: a.append(j)
+	a.make_read_only()
+	circles[key_id]=a
 	return a
 
 func walk(i:int)->bool:
@@ -79,6 +85,7 @@ func noise_at(offset:int,freq:float)->FastNoiseLite:
 	return noise
 
 func build(options:Dictionary):
+	circles.clear()
 	config=options.duplicate()
 	key=options.seed
 	w=options.width

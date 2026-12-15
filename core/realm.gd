@@ -6,7 +6,10 @@ const Districts=preload("res://core/districts.gd")
 const Estuary=preload("res://core/estuary.gd")
 const Mandates=preload("res://core/mandates.gd")
 const Wonders=preload("res://core/wonders.gd")
-const RULES=5
+const RULES=6
+const Field=preload("res://core/fieldwork.gd")
+const Findings=preload("res://core/observations.gd")
+var fields=false
 const Lineages=preload("res://core/lineages.gd")
 const Paths=preload("res://core/paths.gd")
 const Crown=preload("res://core/crown.gd")
@@ -68,7 +71,7 @@ func prepare_maps():
 	claim.fill(0)
 	memory.clear()
 	for side in a.starts.size():
-		memory.append({"flag":claim.duplicate(),"area":claim.duplicate(),"road":roads.duplicate(),"town":claim.duplicate(),"pop":claim.duplicate(),"turn":claim.duplicate()})
+		memory.append({"farm":claim.duplicate(),"flag":claim.duplicate(),"area":claim.duplicate(),"road":roads.duplicate(),"town":claim.duplicate(),"pop":claim.duplicate(),"turn":claim.duplicate()})
 
 
 func start(opt:Dictionary):
@@ -76,9 +79,11 @@ func start(opt:Dictionary):
 	limit=(180 if opt.get("limit",120)==180 else 120) if saga else LIMIT
 	a.build(opt)
 	a.config.wonders=saga and opt.get("wonders",true)
+	fields=saga and opt.get("fields",true)
+	a.config.fields=fields
 	prepare_maps()
 	for side in a.starts.size():
-		states.append({"gold":25,"science":0,"culture":0,"contacts":[],"count":0})
+		states.append({"findings":{},"gold":25,"science":0,"culture":0,"contacts":[],"count":0})
 		Mandates.init_state(states[side])
 		Crown.state(self,side,opt)
 		var mask=PackedByteArray()
@@ -131,6 +136,7 @@ func observe(item):
 			var c=cities[claim[j]]
 			m.flag[j]=c.owner+1
 			m.area[j]=Districts.code(c,j)
+			if fields: m.farm[j]=Field.observed(c,j)
 			m.pop[j]=c.pop if j==c.p else 0
 
 func refresh(individual=-1):
@@ -241,6 +247,7 @@ func found(side:int,id:int)->int:
 	states[side].count+=1
 	units.erase(id)
 	cities[next_id]=c
+	Field.init(c)
 	Province.charter(self,c)
 	next_id+=1
 	if side==0: note("found",c.id,c.p)
@@ -256,11 +263,16 @@ func growth(c):
 func workforce(c):
 	var plots=c.plots.duplicate()
 	for locked in c.locks+c.areas.values(): plots.erase(locked)
-	plots.sort_custom(func(x,y):return utility(c,x)>utility(c,y))
+	if c.sites.is_empty():
+		plots.sort_custom(func(x,y):return utility(c,x)>utility(c,y))
+	else:
+		var scores={}
+		for p in plots: scores[p]=utility(c,p)
+		plots.sort_custom(func(x,y):return scores[x]>scores[y])
 	return c.locks+plots.slice(0,mini(plots.size(),c.pop-c.locks.size()))
 
 func utility(c,p):
-	var v=a.income(p)
+	var v=Field.value(self,c,p)
 	return v.x*(5 if c.focus==1 else 1.2)+v.y*(5 if c.focus==2 else 1.1)+v.z*(5 if c.focus==3 else 1.0)
 
 func yields_of(c):
@@ -347,6 +359,7 @@ func buy(side,id):
 	return true
 
 func settle(c,v):
+	Field.settle(self,c)
 	Province.expand(self,c,v[4])
 	c.food=maxi(0,c.food+v[0])
 	if c.pop<housing(c) and c.food>=growth(c):
@@ -382,7 +395,9 @@ func finish_project(c):
 		if k==5:
 			c.pop-=1
 			if c.locks.size()>c.pop: c.locks.pop_back()
-	else: c.built.append(k)
+	else:
+		c.built.append(k)
+		if c.areas.has(k): c.sites.erase(c.areas[k])
 	c.queue.pop_front()
 	c.work-=COST[k]
 	if c.owner==0: note("build",k,c.p)
@@ -424,6 +439,7 @@ func automate(side:int):
 	for c in cities.values():
 		if c.owner!=side: continue
 		Province.improve(self,c)
+		Field.invest(self,c)
 		if c.queue.size():
 			if price(c)>0 and states[side].gold>price(c)+64: buy(side,c.id)
 			continue
@@ -469,6 +485,7 @@ func advance():
 	for c in cities.values(): settle(c,projected[c.id])
 	if saga:
 		Wonders.resolve(self)
+		for side in states.size(): Findings.assess(self,side)
 		Crown.settle(self,extra)
 	for u in units.values():
 		u.ap=2*speed(u.owner,u.k)
@@ -550,7 +567,7 @@ func restore(file:String)->bool:
 	var data=read_payload(file)
 	if data.is_empty(): return false
 	var s=bytes_to_var(data)
-	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,4,RULES]: return false
+	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,4,5,RULES]: return false
 	for key in ["map","states","units","cities","turn","next","seen","events","results","continued"]:
 		if not s.has(key): return false
 	if not s.map is Dictionary or not s.map.get("width") in [60,72] or not s.map.get("height") in [40,48]: return false
@@ -561,6 +578,7 @@ func restore(file:String)->bool:
 	for m in s.seen:
 		if not m is PackedByteArray or m.size()!=cells: return false
 	if s.version>=2 and (s.roads.size()!=cells or s.memory.size()!=s.states.size()): return false
+	if s.version>=6 and not Field.validate(s,cells): return false
 	if s.version>=4:
 		for key in ["treaties","ballot","edict","ending","record","winners","final_turn"]:
 			if not s.has(key): return false
@@ -575,6 +593,8 @@ func restore(file:String)->bool:
 		limit=s.map.get("limit",120) if saga else LIMIT
 	a.build(s.map)
 	if s.version<5: a.config.wonders=false
+	fields=s.version>=6 and saga and a.config.get("fields",false)
+	a.config.fields=fields
 	prepare_maps()
 	turn=s.turn
 	next_id=s.next
@@ -589,6 +609,11 @@ func restore(file:String)->bool:
 	continued=s.continued
 	scenario=s.get("scenario",false)
 	handover_result=s.get("handover_result",[])
+	if s.version<6:
+		for c in cities.values(): Field.init(c)
+		for state in states: state.findings={}
+		if s.version>=2:
+			for m in s.memory: m.farm=claim.duplicate()
 	if s.version<3:
 		for c in cities.values(): c.areas={}
 	if s.version==1:

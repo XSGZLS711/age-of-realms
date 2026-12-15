@@ -29,7 +29,7 @@ run_check() {
     grep -E '^PASS|^terrain ms' "$log"
 }
 run_check import --import
-for suite in geography mandates migration districts rules province march regression terrain miniatures estuary compact ages wonders campaign endurance; do
+for suite in geography mandates migration districts rules province march regression terrain miniatures estuary compact ages wonders fields campaign endurance; do
     if [ "$suite" = migration ]; then
         run_check "$suite" -s "tests/$suite.gd" --quit-after 10 -- "$@"
     else
@@ -38,4 +38,4 @@ for suite in geography mandates migration districts rules province march regress
 done
 run_check play --quit-after 3900 -- --qa
 run_check live --quit-after 4200 -- --qa --chronicle
-echo "PASS 18 suites"
+echo "PASS 19 suites"
