@@ -13,7 +13,7 @@ static func step(g,side:int,p:int,q:int,live=false)->int:
 	if (a.biome[p]<=a.REEF)!=(b<=a.REEF): return 4
 	if b<=a.REEF: return 2
 	var ways=g.roads if live else g.memory[side].road
-	if ways[p]==side+1 and ways[q]==side+1: return 1
+	if ways[p] in [g.Province.PUBLIC,side+1] and ways[q] in [g.Province.PUBLIC,side+1]: return 1
 	return a.COST[b]*2
 
 # Bucket queue, stable tie-break by atlas neighbor order. Never consult hidden actors.

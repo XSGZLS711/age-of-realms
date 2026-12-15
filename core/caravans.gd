@@ -96,8 +96,13 @@ static func ocean(g,i):
 static func in_range(g,c):
 	return mini(LIMIT,7+int(5 in g.states[c.owner].tracks[1].done)*3+4*int(9 in c.built)+mini(4,g.states[c.owner].trips))
 
+static func can_trade(g,side,other):
+	if other<0 or other==side: return true
+	if other not in g.states[side].contacts: return false
+	var pair=g.Congress.pair(g,side,other)
+	return not pair.war if g.passage else pair.open
+
 # Breadth-first search deliberately reads only the sponsoring player's map.
-# The return leg uses the same stops. Roads and ports can group two steps.
 static func chart(g,c):
 	var side=c.owner
 	var a=g.a
@@ -114,7 +119,7 @@ static func chart(g,c):
 		idx+=1
 		if p!=c.p and (p in g.fairs or m.pop[p]>0):
 			var other=-1 if p in g.fairs else m.flag[p]-1
-			if other<0 or other==side or (other in g.states[side].contacts and g.Congress.pair(g,side,other).open):
+			if can_trade(g,side,other):
 				var route=[p]
 				while route[0]!=c.p: route.push_front(prev[route[0]])
 				var leg=stops(g,c,route)
@@ -128,6 +133,7 @@ static func chart(g,c):
 	return result
 
 static func stops(g,c,path):
+	if g.passage: return range(path.size())
 	var out=[0]
 	var step=0
 	var m=g.memory[c.owner]
@@ -170,6 +176,8 @@ static func quote(g,c,route,kind):
 		2:
 			reward[3]=2+d+quality*2+2*int(3 in c.built)
 			reward[4]=1+d/2+quality+2*int(6 in c.built)
+	# A long study tour must still accrue at least one point a turn.
+	if g.passage and kind==2: reward[3]=maxi(reward[3],turns-reward[4])
 	return {"gain":reward,"cost":fee,"market":market,"marks":(1+int(match_order)) if route.house>=0 else 0}
 
 static func depart(g,side,id,p,kind):
@@ -198,15 +206,46 @@ static func interrupt(g):
 	if not g.windward: return
 	for id in g.convoys.keys():
 		var r=g.convoys[id]
-		if g.cities[id].owner!=r.side or (r.host>=0 and g.cities[r.town].owner!=r.host) or (r.host>=0 and r.host!=r.side and not g.Congress.pair(g,r.side,r.host).open):
+		if g.cities[id].owner!=r.side or (r.host>=0 and g.cities[r.town].owner!=r.host) or not can_trade(g,r.side,r.host):
 			recall(g,r.side,id)
+
+# Round the combined budget first, then apportion the two complementary
+# yields. Differencing prefixes means save/load needs no second payment cursor.
+static func accrued(r,step):
+	var total:int=r.gain[0]+r.gain[1]+r.gain[2]+r.gain[3]+r.gain[4]
+	var turns:int=duration(r)
+	var budget:int=total*clampi(step,0,turns)/turns
+	var out=[0,0,0,0,0]
+	if r.kind==0:
+		out[2]=budget
+	else:
+		var first=0 if r.kind==1 else 3
+		out[first]=(budget*r.gain[first]+total/2)/total
+		out[first+1]=budget-out[first]
+	return out
+
+static func installment(r):
+	var prev=accrued(r,r.step)
+	var due=accrued(r,r.step+1)
+	for k in 5: due[k]-=prev[k]
+	return due
+
+static func lay_road(g,r):
+	if r.step>duration(r)/2: return false
+	var p=r.path[offset(r)]
+	if g.roads[p] or not g.Province.owned_or_free(g,r.side,p): return false
+	g.roads[p]=r.side+1 if g.claim[p] else g.Province.PUBLIC
+	# A newly built segment does not reveal units, settlements or adjacent tiles.
+	g.memory[r.side].road[p]=g.roads[p]
+	return true
 
 # Commercial proceeds enter the same projected city ledger as all other
 # yields. Seal changes happen afterwards so simultaneous arrivals stay fair.
 static func credit(g,c,row):
 	var r=g.convoys.get(c.id)
-	if r!=null and r.step+1==duration(r):
-		for k in 5: row[k]+=r.gain[k]
+	if r!=null and (g.passage or r.step+1==duration(r)):
+		var due=installment(r) if g.passage else r.gain
+		for k in 5: row[k]+=due[k]
 	if g.states[c.owner].capital==c.id:
 		for h in 3:
 			if leader(g,h)==c.owner:
@@ -214,11 +253,13 @@ static func credit(g,c,row):
 
 static func tick(g):
 	if not g.windward: return
+	var paved=false
 	var old=[leader(g,0),leader(g,1),leader(g,2)]
 	for id in g.convoys.keys():
 		var r=g.convoys[id]
 		var s=g.states[r.side]
 		r.step+=1
+		if g.passage and lay_road(g,r): paved=true
 		if r.step==duration(r)/2 and r.side==0: g.note("calling",r.kind,r.p)
 		if r.step<duration(r): continue
 		if r.house>=0: s.seals[r.house]+=r.marks
@@ -231,6 +272,7 @@ static func tick(g):
 		s.delivery={"turn":g.turn,"source":id,"kind":r.kind,"gain":r.gain,"marks":r.marks,"house":r.house}
 		if r.side==0: g.note("returned",r.kind,id)
 		g.convoys.erase(id)
+	if paved: g.Province.reconnect(g)
 	for h in 3:
 		var top=leader(g,h)
 		if top!=old[h] and (top==0 or old[h]==0): g.note("patron",h,top)
@@ -262,6 +304,17 @@ static func invest(g,side):
 		if slots<=0 or s.gold<17: return
 
 static func validate(s,cells):
+	var progressive=s.version>=8 and s.map.get("passage",false)
+	if s.version>=8:
+		if not s.map.get("passage") is bool or not s.roads is PackedInt32Array: return false
+		if not s.memory is Array: return false
+		for atlas in s.memory:
+			if not atlas is Dictionary or not atlas.get("road") is PackedInt32Array or atlas.road.size()!=cells: return false
+			for code in atlas.road:
+				if code<(-1 if progressive else 0) or code>s.states.size(): return false
+		if progressive and not (s.map.get("windward",false) and s.map.get("fields",false) and s.map.get("saga",false)): return false
+		for p in s.roads:
+			if p<(-1 if progressive else 0) or p>s.states.size(): return false
 	if not s.get("fairs") is Dictionary or not s.get("convoys") is Dictionary: return false
 	if not s.map.get("windward",false) and (s.fairs.size() or s.convoys.size()): return false
 	for state in s.states:
@@ -288,9 +341,19 @@ static func validate(s,cells):
 		if v.house==-1:
 			if v.town not in s.cities or v.host!=s.cities[v.town].owner or v.p!=s.cities[v.town].p: return false
 		elif v.host!=-1 or v.town!=0: return false
+		if progressive:
+			if v.leg!=range(v.path.size()) or v.signed<1: return false
+			var total=0
+			for j in 5:
+				if v.gain[j] and j not in [[2],[0,1],[3,4]][v.kind]: return false
+				total+=v.gain[j]
+			if total<duration(v): return false
 		var last=-1
+		var passed={}
 		for p in v.path:
 			if not p is int or p<0 or p>=cells or not s.seen[v.side][p]: return false
+			if progressive and passed.has(p): return false
+			passed[p]=true
 			if last>=0:
 				var row=last/s.map.width
 				var dx=p%s.map.width-last%s.map.width

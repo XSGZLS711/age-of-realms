@@ -3,6 +3,8 @@ const ANNEX=12
 const PAVE=4
 const EXTENT=2
 const REACH=5
+# Public segments leave unsettled land open to all. A new claim adopts the road.
+const PUBLIC=-1
 
 static func usable(g,p):
 	return p>=0 and p<g.a.n and p not in g.fairs and g.a.biome[p] not in [g.a.PEAK,g.a.SEA]
@@ -10,11 +12,14 @@ static func usable(g,p):
 static func allocate(g,c,p):
 	g.claim[p]=c.id
 	c.plots.append(p)
+	if g.roads[p]==PUBLIC:
+		g.roads[p]=c.owner+1
+		reconnect(g)
 
 static func first_ring(g,c):
 	var plots=[]
 	for p in g.a.near[c.p]:
-		if usable(g,p) and not g.claim[p] and g.roads[p] in [0,c.owner+1]: plots.append(p)
+		if usable(g,p) and not g.claim[p] and g.roads[p] in [0,PUBLIC,c.owner+1]: plots.append(p)
 	return plots
 
 static func charter(g,c):
@@ -28,7 +33,7 @@ static func charter(g,c):
 
 static func border(g,c,p):
 	if not usable(g,p) or g.claim[p] or g.a.distance(c.p,p)>EXTENT: return false
-	if not g.roads[p] in [0,c.owner+1]: return false
+	if not g.roads[p] in [0,PUBLIC,c.owner+1]: return false
 	for j in g.a.near[p]:
 		if g.claim[j]==c.id: return true
 	return false
@@ -80,7 +85,7 @@ static func owned_or_free(g,side,p):
 static func can_pave(g,c,p):
 	if not owned_or_free(g,c.owner,p) or g.roads[p] or g.a.distance(c.p,p)>REACH: return false
 	for q in g.a.near[p]:
-		if g.roads[q]==c.owner+1: return true
+		if g.roads[q] in [PUBLIC,c.owner+1]: return true
 	return false
 
 static func pave(g,side,id,p):
@@ -96,8 +101,10 @@ static func pave(g,side,id,p):
 # A single commercial bonus per city. A loop must never multiply a city's income.
 static func reconnect(g):
 	g.linked.clear()
-	var visited={}
+	var networks={}
 	for c in g.cities.values():
+		if not networks.has(c.owner): networks[c.owner]={}
+		var visited=networks[c.owner]
 		if visited.has(c.p): continue
 		var pending=[c.p]
 		visited[c.p]=true
@@ -106,7 +113,7 @@ static func reconnect(g):
 			var p=pending.pop_back()
 			if g.claim[p] and g.cities[g.claim[p]].p==p: members.append(g.claim[p])
 			for q in g.a.near[p]:
-				if not visited.has(q) and g.roads[q]==c.owner+1:
+				if not visited.has(q) and g.roads[q] in [PUBLIC,c.owner+1]:
 					visited[q]=true
 					pending.append(q)
 		if members.size()>1:
@@ -131,7 +138,7 @@ static func improve(g,c):
 			if step>=0 and pave(g,side,c.id,step): return
 		for q in g.a.near[p]:
 			if visited.has(q) or not g.visible[side][q] or not owned_or_free(g,side,q): continue
-			if not g.roads[q] in [0,side+1] or g.a.distance(c.p,q)>REACH*2: continue
+			if not g.roads[q] in [0,PUBLIC,side+1] or g.a.distance(c.p,q)>REACH*2: continue
 			visited[q]=true
 			prev[q]=p
 			queue.append(q)

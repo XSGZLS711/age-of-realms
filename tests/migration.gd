@@ -26,10 +26,16 @@ func _init():
 		var g=Game.new()
 		var source=bytes_to_var(g.read_payload(path)).version
 		assert(g.restore(path))
-		assert(g.snapshot().version==7 and not g.windward and g.fields==(source>=6) and g.Wonders.enabled(g)==(source>=5) and g.memory[0].turn[g.units[2].p]==g.turn)
+		assert(g.snapshot().version==8 and not g.passage and g.windward==(source>=7) and g.fields==(source>=6) and g.Wonders.enabled(g)==(source>=5) and g.memory[0].turn[g.units[2].p]==g.turn)
 		assert(g.units[2].route is Array and g.units[2].ap<=2*g.speed(0,4))
 		assert(g.advance() and g.save_game("user://converted.save"))
 		var copy=Game.new()
 		assert(copy.restore("user://converted.save") and copy.snapshot()==g.snapshot())
-		print("PASS migrated legacy -> v7, advanced and reopened turn ",copy.turn)
+		print("PASS migrated v",source," -> v8, advanced and reopened turn ",copy.turn)
+		if source==7 and FileAccess.file_exists(path+".later"):
+			var original=Game.new()
+			assert(original.restore(path+".later"))
+			for n in 19: assert(copy.advance())
+			assert(copy.snapshot()==original.snapshot())
+			print("PASS v7 in-flight contract, 20 turns identical to previous engine")
 	quit()

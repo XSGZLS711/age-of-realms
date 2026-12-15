@@ -5,7 +5,7 @@ const SAMPLE="user://test_convoy.save"
 
 func make(key=8135,style=1,size_id=0):
 	var g=Game.new()
-	g.start({"saga":true,"nation":4,"limit":120,"seed":key,"width":60+12*size_id,"height":40+8*size_id,"style":style,"climate":1,"wealth":1,"players":4})
+	g.start({"saga":true,"passage":false,"nation":4,"limit":120,"seed":key,"width":60+12*size_id,"height":40+8*size_id,"style":style,"climate":1,"wealth":1,"players":4})
 	assert(g.found(0,1)>0)
 	return g
 

@@ -6,9 +6,10 @@ const Districts=preload("res://core/districts.gd")
 const Estuary=preload("res://core/estuary.gd")
 const Mandates=preload("res://core/mandates.gd")
 const Wonders=preload("res://core/wonders.gd")
-const RULES=7
+const RULES=8
 const Convoy=preload("res://core/caravans.gd")
 var windward=false
+var passage=false
 var fairs={}
 var convoys={}
 const Field=preload("res://core/fieldwork.gd")
@@ -85,6 +86,8 @@ func start(opt:Dictionary):
 	a.config.wonders=saga and opt.get("wonders",true)
 	fields=saga and opt.get("fields",true)
 	windward=fields and opt.get("windward",true)
+	passage=windward and opt.get("passage",true)
+	a.config.passage=passage
 	a.config.windward=windward
 	a.config.fields=fields
 	prepare_maps()
@@ -236,7 +239,7 @@ func move(side:int,id:int,p:int)->Array:
 
 func valid_site(p:int,side:int=-1):
 	if not a.walk(p) or a.biome[p]==a.MARSH or claim[p] or p in fairs: return false
-	if roads[p] and roads[p]!=side+1: return false
+	if roads[p]>0 and roads[p]!=side+1: return false
 	for c in cities.values():
 		if side>=0 and c.owner!=side and not visible[side][c.p]: continue
 		if a.distance(c.p,p)<4: return false
@@ -600,7 +603,7 @@ func restore(file:String)->bool:
 	var data=read_payload(file)
 	if data.is_empty(): return false
 	var s=bytes_to_var(data)
-	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,4,5,6,RULES]: return false
+	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,4,5,6,7,RULES]: return false
 	for key in ["map","states","units","cities","turn","next","seen","events","results","continued"]:
 		if not s.has(key): return false
 	if not s.map is Dictionary or not s.map.get("width") in [60,72] or not s.map.get("height") in [40,48]: return false
@@ -637,6 +640,8 @@ func restore(file:String)->bool:
 	states=s.states
 	windward=s.version>=7 and fields and a.config.get("windward",false)
 	a.config.windward=windward
+	passage=s.version>=8 and windward and a.config.get("passage",false)
+	a.config.passage=passage
 	if s.version>=7:
 		fairs=s.fairs
 		convoys=s.convoys

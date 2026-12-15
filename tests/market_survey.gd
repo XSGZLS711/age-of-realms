@@ -3,14 +3,17 @@ extends SceneTree
 # godot --headless --script tests/market_survey.gd --quit-after 5
 const Game=preload("res://core/realm.gd")
 
+# -- --passage compares progressive contracts with version 7 settlement.
+var compare_legacy=OS.get_cmdline_user_args().has("--passage")
+
 func simulate(index,enabled):
 	var g=Game.new()
 	var seed_id=56112+index*1709
-	g.start({"saga":true,"windward":enabled,"nation":index,"limit":120,"seed":seed_id,
+	g.start({"saga":true,"windward":enabled or compare_legacy,"passage":enabled,"nation":index,"limit":120,"seed":seed_id,
 		"width":60 if index<4 else 72,"height":40 if index<4 else 48,
 		"style":index%4,"climate":1,"wealth":1,"players":4})
 	var founding=g.found(0,1)
-	assert(founding>0 and g.windward==enabled)
+	assert(founding>0 and g.passage==enabled and g.windward==(enabled or compare_legacy))
 	var terrain=[g.a.starts.duplicate(),g.a.biome.duplicate(),g.a.goods.duplicate(),g.a.river.duplicate()]
 	var choices=g.Convoy.chart(g,g.cities[founding]).size() if enabled else 0
 	var sent=[0,0,0]
@@ -38,7 +41,7 @@ func simulate(index,enabled):
 	var trips=0
 	for s in g.states: trips+=s.trips
 	assert(not g.results.is_empty())
-	if not enabled: assert(trips==0 and g.fairs.is_empty() and g.convoys.is_empty())
+	if not enabled and not compare_legacy: assert(trips==0 and g.fairs.is_empty() and g.convoys.is_empty())
 	return {"seed":seed_id,"terrain":terrain,"turns":step,"end":g.ending,"turn":g.final_turn,
 		"choices":choices,"departures":sent,"water":overseas,"guild":neutral,
 		"trips":trips,"vacant":open_chairs,"chairs":all_chairs}
@@ -51,6 +54,7 @@ func _init():
 		a.erase("terrain")
 		a.control_turn=b.turn
 		a.control_end=b.end
+		a.control_trips=b.trips
 		print("PAIR ",JSON.stringify(a))
 	print("PASS 8 paired campaigns, verified matching starting terrain, resources and rivers")
 	quit()
