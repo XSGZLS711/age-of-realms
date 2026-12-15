@@ -1,5 +1,7 @@
 # 万象纪元 · 内容与依赖
 
+0.8.0 的商路账本、路径指示与铺路规则由本项目实现。docs/screens/Passage.jpg 来自本版原生实机测试。演示片以该版本输出的九段画面剪辑，音频为本项目已有的三个原创声部与两个提示音另行混合。研究资料只用于分析，未导入其他游戏的音画资产。
+
 0.7.0 的码头、集市、篷车、马匹和货船由 world/exchanges.gd 与 world/merchant_fleet.gd 构造和驱动。新增实机帧由 tests/windward.gd 采集。原创曲《万里商帆》与启程、回港短句由 tools/windward_score.py 合成。脚本使用 Python、NumPy 和 sndfile-convert 导出 24 kHz 立体声 Ogg Vorbis。三个同步声部各 72 秒，无外部录音采样。游戏使用 Godot 的 AudioStreamSynchronized 按时代和商约状态调整音量。
 
 本次试玩使用的菜单画作《曦港晨光》由 OpenAI 图像生成工具根据原创描述生成，存放在 assets/art/dawn.png。未提取其他游戏的任何资源。地形、海岸、纸图、植被、篷车、人物、船体、曲面帆、田畦、桥梁和建筑使用本项目编写的 GDScript 与着色器实时生成。罗盘为原创 SVG，其他图标由 tools/icons.py 输出。两首约 32 秒的循环主题及七种短提示由 tools/score.py 合成，另有四条 9 秒循环环境声，由 tools/soundscape.py 使用带限噪声、谐波和滑音合成海浪、溪流、树丛鸟鸣和市集。没有外部采样。中文和西文字体由操作系统提供，没有随包分发字体文件。

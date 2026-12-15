@@ -25,7 +25,7 @@ ditto "$GODOT_APP" "$RUNTIME"
 cmp "$G" "$RUNTIME/Contents/MacOS/Godot"
 mkdir -p "$DEST/Resources/docs/screens"
 cp CREDITS.md README.md PROGRESS.md GAME_DESIGN.md ROADMAP.md "$DEST/Resources/"
-cp docs/RESEARCH-0.6.md docs/RESEARCH-0.7.md "$DEST/Resources/docs/"
+cp docs/RESEARCH-0.6.md docs/RESEARCH-0.7.md docs/RESEARCH-0.8.md "$DEST/Resources/docs/"
 cp docs/screens/*.jpg "$DEST/Resources/docs/screens/"
 
 # Sign the copied helper first so the parent can seal all nested resources.
