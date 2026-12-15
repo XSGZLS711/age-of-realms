@@ -39,6 +39,12 @@ void fragment(){
 	c+=vec3(.25,.34,.33)*smoothstep(.76,.96,chop)*(.45+.55*ink(p*.75+vec2(t*.3)));
 	// This material is unlit, so daylight alone cannot dim the shore.
 	// Use linear light for the falloff, retaining a narrow band of glints.
+	// Successive low surf breaks fade before the tide returns. Rivers
+	// keep their own narrower current glints.
+	float shoal=(1.-smoothstep(.115,.285,depth))*(1.-lake);
+	float break_line=fract(depth*9.2+TIME*.27+.28*drift+.14*chop);
+	float lace=1.-smoothstep(.016,.121,abs(break_line-.5));
+	c+=vec3(.21,.32,.291)*shoal*lace*smoothstep(.33,.86,band+.2*crest);
 	float moon=smoothstep(.73,.96,reflection)*smoothstep(.4,.82,drift);
 	vec3 evening=c*vec3(.078,.127,.235)+vec3(.043,.083,.125)*moon;
 	c=mix(c,evening,dusk);

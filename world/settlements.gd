@@ -9,6 +9,9 @@ var groups={}
 var city_nodes={}
 var party_nodes={}
 var fields={}
+const Rural=preload("res://world/countryside.gd")
+var hamlets={}
+var placed=false
 var links={}
 var thickets={}
 var sailors={}
@@ -60,13 +63,17 @@ func populate(s,g,report=Callable()):
 			await get_tree().process_frame
 		var b=a.biome[i]
 		if b==a.SEA: continue
-		var count=[0,3,39,39,22,26,14,16,6,9,22][b]
+		var count=[0,3,20,23,18,21,12,12,5,8,16][b]
 		for k in count:
 			var p=a.pos[i]+Vector2.from_angle(r.randf()*TAU)*(.28+.64*sqrt(r.randf()))
 			var h=s.height(p)
 			if h<.035 and b!=a.REEF: continue
 			var kind=4
-			var size=r.randf_range(.55,1.24)
+			var size=r.randf_range(.59,1.22)
+			# Glades interrupt the even carpet of brush. Keep woodland clumps
+			# at the edges of meadows and leave their centers legible.
+			if b in [a.STEPPE,a.MEADOW] and k>1:
+				if sin(p.x*5.+p.y*2.)+.6*cos(p.y*7.-p.x*3.)<-.27: continue
 			match b:
 				a.REEF:
 					if h<-.21 or r.randf()<.67: continue
@@ -108,7 +115,7 @@ func populate(s,g,report=Callable()):
 		for j in mm.instance_count:
 			var t=bins[b][j]
 			mm.set_instance_transform(j,t)
-			if b.z not in [4,5,6]:
+			if b.z not in [4,5,6] or g.fields:
 				var point=Vector2(t.origin.x,t.origin.z)
 				var p=a.closest(point)
 				if not thickets.has(p): thickets[p]=[]
@@ -369,7 +376,9 @@ func infrastructure():
 	districts()
 	var a=game.a
 	var worked={}
+	if game.fields: sync_sites()
 	for c in game.cities.values():
+		if game.fields: break
 		if not game.visible[0][c.p]: continue
 		for p in game.workforce(c):
 			if not a.biome[p] in [a.MEADOW,a.STEPPE]: continue
@@ -429,6 +438,7 @@ func outfit(id,p):
 
 func _process(dt):
 	clock+=dt
+	if not hamlets.is_empty(): tend_sites(dt)
 	if not is_equal_approx(night,glow_target):
 		night=move_toward(night,glow_target,dt*.78)
 		still.set_shader_parameter("lamps",night)
@@ -464,7 +474,7 @@ func place_party(u):
 	var center=a.pos[p]
 	var best=-999.
 	var location=Vector2(at.x,at.z)
-	var developed=game.memory[0].pop[p]>0 or game.memory[0].area[p]!=0
+	var developed=game.memory[0].pop[p]>0 or game.memory[0].area[p]!=0 or game.memory[0].farm[p]!=0
 	for i in 21:
 		var cand=location if i==0 else center+Vector2.from_angle(i*2.39996)*(.635 if developed else .433)
 		var h=terrain.height(cand)
@@ -554,3 +564,76 @@ func encounter(id,cell):
 	cue.parallel().tween_property(actor,"position",origin,.22)
 	cue.tween_callback(wave.queue_free)
 	return cue
+
+func rural_node(p,code,owner):
+	var k=absi(code)%10
+	var mature=absi(code)>=10
+	var root=Node3D.new()
+	var origin=terrain.anchor(p)
+	root.position=origin
+	add_child(root)
+	var kit=Rural.new()
+	kit.rng.seed=203+p*35
+	var moving=null
+	if code<0:
+		kit.scaffold(int(mature),PAINT[owner])
+	else:
+		clear_site(p,origin,.76 if k!=3 else .63)
+		kit.building(k,terrain,p,origin,mature,PAINT[owner])
+		var piece=Rural.new()
+		piece.rng.seed=p
+		piece.rig(k,PAINT[owner])
+		moving=mount(root,piece,[Vector3.ZERO,Vector3(0,.416,.217),Vector3(-.12,.443,0),Vector3(-.08,.665,-.105),Vector3(0,.021,.27),Vector3(.32,.643,-.066)][k])
+	mount(root,kit,Vector3.ZERO)
+	# Bring a finished building up from the plinth. A save reload is a still
+	# reconstruction, so do not replay last turn's construction on load.
+	if placed and game.visible[0][p]:
+		root.position.y-=.137
+		var t=root.create_tween()
+		t.tween_property(root,"position:y",origin.y,.52).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	return {"node":root,"piece":moving,"kind":k,"code":code,"owner":owner,"working":false,"rate":0.,"phase":p*.71}
+
+func sync_sites():
+	var m=game.memory[0]
+	for p in hamlets.keys():
+		if hamlets[p].code!=m.farm[p] or hamlets[p].owner!=m.flag[p]-1:
+			hamlets[p].node.queue_free()
+			hamlets.erase(p)
+	var busy={}
+	for c in game.cities.values():
+		if c.sites.is_empty() or not game.visible[0][c.p]: continue
+		for p in game.workforce(c): busy[p]=true
+	for p in m.farm.size():
+		if not m.farm[p]: continue
+		if not hamlets.has(p): hamlets[p]=rural_node(p,m.farm[p],m.flag[p]-1)
+		var h=hamlets[p]
+		h.working=busy.has(p) and game.visible[0][p]
+		if h.code<0:
+			# Temporarily clear brush while the foundations are in place.
+			var pos=Vector2(h.node.position.x,h.node.position.z)
+			for q in [p]+game.a.near[p]:
+				for e in thickets.get(q,[]):
+					if e[2].distance_to(pos)>.54 or permanent.has(e[2]): continue
+					pruned.append([e[0],e[1],e[0].get_instance_transform(e[1]),e[2]])
+					e[0].set_instance_transform(e[1],Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.005),Vector3.DOWN*3.))
+	placed=true
+
+func tend_sites(dt):
+	for p in hamlets:
+		var h=hamlets[p]
+		if h.code<0 or not game.visible[0][p]: continue
+		var n=h.piece
+		h.rate=move_toward(h.rate,1. if h.working else 0.,dt*.98)
+		h.phase+=dt*h.rate
+		var t=h.phase
+		match h.kind:
+			1: n.rotation.z=-t*1.32-.076*sin(t*1.8)
+			2,5:
+				n.rotation.x=.109+.095*sin(clock*3.+p)+.035*sin(clock*4.7+p)
+				n.rotation.y=.13*sin(clock*2.75+p)
+			3: n.rotation.y=.34+sin(t*.94)*1.41
+			4:
+				n.position.x=.256*sin(t*.79)
+				n.position.z=.286+.078*cos(t*1.58)
+				n.position.y=.02+.013*sin(clock*1.74+p)
+				n.rotation=Vector3(.074*sin(clock*1.65+p),-.295+.32*sin(t*.79),.053*sin(clock*1.96+p))

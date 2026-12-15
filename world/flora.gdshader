@@ -17,14 +17,16 @@ void fragment(){
 	vec3 color=COLOR.rgb;
 	if(sway>0.0){
 		vec3 n=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
-		float tip=smoothstep(.50,.75,brush)*.25;
+		float tip=smoothstep(.50,.75,brush)*.18;
+		float mass=ink(q*2.85+vec2(.18,.59));
+		color*=mix(vec3(.61,.76,.87),vec3(1.13,1.12,.98),smoothstep(.07,.79,mass+.21*height_local));
 		color=mix(color,color*vec3(1.36,1.24,1.03),tip);
 		float leaf=ink(q*vec2(53.,74.)+n.xz*.81);
 		float warmth=ink(wp.xz*1.43);
 		color*=.66+.24*brush+.065*abs(n.y)+.24*smoothstep(.02,.5,height_local);
 		color*=mix(vec3(.81,.98,1.06),vec3(1.19,1.023,.85),warmth);
-		color+=vec3(.101,.086,.037)*smoothstep(.53,.81,leaf)*smoothstep(.12,.54,height_local);
-		color*=.84+.26*smoothstep(.23,.57,leaf);
+		color+=vec3(.07,.063,.024)*smoothstep(.53,.81,leaf)*smoothstep(.12,.54,height_local);
+		color*=.915+.16*smoothstep(.23,.57,leaf);
 	} else {
 		float stone=ink(q*98.);
 		float joint=smoothstep(.42,.49,abs(fract(wp.y*26.+.095*stone)-.5));
