@@ -5,6 +5,7 @@ func on_map():
 	var camera=stage.cam
 	var occupied=[]
 	borders()
+	if game.fields: field_effect()
 	if managing: land_symbols()
 	elif show_yields: draw_survey()
 	if resources and not managing:
@@ -150,7 +151,9 @@ func banner():
 			var width=maxf(48.,font.get_string_size(count,0,-1,14).x+4.)
 			text_at(246-width,y+45,width,count,14,TINTS[3+i],2)
 			bar(84,y+43,151-width,float(work)/total,TINTS[3+i])
-			hit(r,"paths"+str(i),caption+"   "+count+"\n"+tr2("点击规划研究路线  T","Plan a research route   T"))
+			var prompt=study_text(i,current)
+			if prompt!="": prompt+="\n"
+			hit(r,"paths"+str(i),caption+"   "+count+"\n"+prompt+tr2("点击规划研究路线  T","Plan a research route   T"))
 			continue
 		text_at(83,y+23,112,[game.DISC,game.CIV][i][level][lang],17)
 		var note=tr2("积累","Ongoing")
@@ -180,6 +183,11 @@ func message(e):
 	match e[1]:
 		"wonder": return tr2("奇观落成  ","Built  ")+game.LABELS[e[2]][lang]
 		"outbuilt": return game.LABELS[e[2]][lang]+tr2("落选，产能保留"," lost. Work kept")
+		"field": return Field.NAMES[e[2]][lang]+tr2("  落成"," built")
+		"mastery": return Field.NAMES[e[2]][lang]+tr2("  熟练"," mastered")
+		"finding":
+			var row=Study.TOPICS[e[2]]
+			return tr2("见闻  ","Notes   ")+Game.Paths.BRANCHES[row[0]][row[1]][lang]+" +"+str(e[3])
 		"discovery": return tr2("完成  ","Learned  ")+Game.Paths.BRANCHES[e[3]][e[2]][lang]
 		"era": return tr2("进入","Entered ")+Game.Paths.AGES[e[2]][lang]+tr2("时代"," age")
 		"council": return tr2("主席   ","Chair   ")+(game.faction(e[2])[lang] if e[2]>=0 else tr2("空缺","Vacant"))
@@ -213,6 +221,16 @@ func field_info(i):
 	var owner=tr2("无主","Unclaimed")
 	var tid=game.memory[0].town[i]
 	if tid: owner=place(game.cities[tid])
+	var farm=game.memory[0].farm[i]
+	if farm:
+		var title=Field.NAMES[absi(farm)%10][lang]
+		if farm<0: title+=tr2(" 施工中"," underway")
+		if farm>=10: title+=tr2(" · 熟练"," · Master")
+		if game.visible[0][i]:
+			v=Field.value(game,game.cities[tid],i)
+			s=tr2("粮 %d    产 %d    金 %d","Food %d   Work %d   Gold %d")%[v.x,v.y,v.z]
+			s=title+"   "+s
+		else: s=title
 	var site=game.memory[0].area[i]
 	if site:
 		name_str+="  ·  "+game.LABELS[abs(site)][lang]
@@ -260,6 +278,8 @@ func details():
 		elif u.k==13:
 			button(Rect2(x+353,y+22,237,43),"foreign",tr2("使馆与宣战","Embassies"),"gates",true,true,tr2("宣战后点击相邻目标交锋","Declare war, then select an adjacent target"))
 		elif u.k==5:
+			if game.fields:
+				button(Rect2(x+138,y-53,338,42),"survey_city",tr2("收起勘察  L","Close survey   L") if scouting.size() else tr2("勘察城址  ·  比较首轮收益  L","Compare city sites   L"),"map",not scouting.is_empty(),not moving,tr2("对比可达地块的人口增长和首项生产。勘察不会消耗移动力。","Compare growth and construction without spending movement."),17)
 			var ok=game.valid_site(u.p,0) and u.ap>=2
 			button(Rect2(x+353,y+22,237,43),"found",tr2("建立城市  B","Found city  B"),"town",true,ok,tr2("需有移动力，远离其他城市至少四格，避开沼泽","Needs movement, dry land and 4 tiles of separation"))
 		else:
@@ -282,7 +302,7 @@ func details():
 			msg=game.job(0,k)[lang]+"    "+str(c.work)+" / "+str(game.COST[k])
 		center(x+497,y+34,204,msg,17)
 		button(Rect2(x+398,y+62,105,43),"production",tr2("市政厅","Council"),"",true,true,tr2("管理区域、市民与生产   C","Districts, labor and construction   C"),17)
-		button(Rect2(x+511,y+62,85,43),"land",tr2("辖地  L","Land  L"),"",managing,true,tr2("分配市民、扩展疆域、铺设道路  L","Assign workers, extend territory or build roads  L"),17)
+		button(Rect2(x+511,y+62,85,43),"land",tr2("乡建 L","Land L") if game.fields else tr2("辖地 L","Land L"),"",managing or (game.fields and c.sites.is_empty() and c.crew.is_empty()),true,tr2("分配市民、乡建、购地与修路  L","Workers, rural sites, land and roads  L") if game.fields else tr2("分配市民、扩展疆域、铺设道路  L","Assign workers, extend territory or build roads  L"),17)
 	else:
 		icon("map",Vector2(x+56,y+61),48)
 		var lines=field_info(tile).split("\n")
@@ -298,9 +318,10 @@ func hud():
 		return
 	details()
 	if managing: estate_panel()
+	if not scouting.is_empty(): survey_panel()
 	var reports=[]
 	for event in game.events:
-		if managing or game.turn-event[0]>3 or reports.size()>=3: break
+		if managing or not scouting.is_empty() or game.turn-event[0]>3 or reports.size()>=3: break
 		var description=message(event)
 		if description not in reports: reports.append(description)
 	if game.scenario and not managing and not game.continued:

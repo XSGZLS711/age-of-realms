@@ -42,6 +42,7 @@ var options=[1,0,2,1,1]
 var editing=false
 var flash=""
 var flash_end=0.
+var flash_lang=0
 var saved=false
 var manual=false
 var chapter_saved=false
@@ -192,6 +193,7 @@ func bar(x,y,w,fraction,tint):
 
 func toast(s):
 	flash=s
+	flash_lang=lang
 	flash_end=time+2.6
 
 func show_panel(id):
@@ -228,7 +230,7 @@ func menu():
 		if i==2 and chapter_latest: hint=tr2("继续河口诸城剧本","Resume Estuary")
 		button(Rect2(x-151,y+250+i*61,302,48),["new","scenario","latest","load","prefs","quit"][i],names[i],["flag","light","arrow","book","work","close"][i],i==0,enabled,hint,20)
 	button(Rect2(size.x-168,44,122,39),"lang",tr2("English","简体中文"))
-	text_at(52,size.y-50,340,str(ProjectSettings.get_setting("application/config/version"))+"    /    "+tr2("潮起万城","Tideworks"),15,MUTED)
+	text_at(52,size.y-50,340,str(ProjectSettings.get_setting("application/config/version"))+"    /    "+tr2("沃野行记","Fieldwork"),15,MUTED)
 	text_at(size.x-490,size.y-50,434,tr2("曦港   ·   澄湾盟","DAWNHAVEN    /    TIDE LEAGUE"),16,IVORY,2,true)
 
 func new_world():
@@ -269,7 +271,7 @@ func choose_leader(x,y):
 	var w=667.
 	plane(Rect2(x,y,w,722),Color("#0b1d2dfb"),GOLD,true)
 	text_at(x+32,y+46,290,tr2("选择文明","Choose a realm"),29,IVORY,0,true)
-	text_at(x+328,y+46,306,tr2("潮起万城   /   八方领袖","TIDEWORKS   /   EIGHT REALMS"),15,GOLD,2)
+	text_at(x+328,y+46,306,tr2("沃野行记   /   八方领袖","FIELDWORK   /   EIGHT REALMS"),15,GOLD,2)
 	divider(x+32,y+83,w-64)
 	portrait(nation,Rect2(x+34,y+107,207,271))
 	relief(Rect2(x+34,y+299,207,79),Color("#030c17ef"))

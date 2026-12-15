@@ -71,6 +71,7 @@ func _process(dt):
 	queue_redraw()
 
 func choose(id,travel=true):
+	scouting.clear()
 	var ob=game.units.get(id,game.cities.get(id,{}))
 	if ob.is_empty() or ob.owner!=0: return
 	if studio: studio.park()
@@ -209,6 +210,9 @@ func end_turn():
 	if completed>=0 and visit_work(completed,true): return
 	for e in game.events:
 		if e[0]!=game.turn-1: break
+		if e[1] in ["field","mastery"]:
+			field_ping(e[3],message(e))
+			sound="city"
 		if e[1]=="build": sound="city"
 		if e[1] in ["tech","civic"]: sound="learn"
 	audio.cue(sound)
@@ -412,6 +416,42 @@ func order(key):
 			refresh_view()
 			audio.cue("learn")
 		return
+	if key=="survey_city":
+		if scouting.is_empty(): inspect_ring()
+		else: scouting.clear()
+		return
+	if key.begins_with("survey_at") and not scouting.is_empty():
+		var i=int(key.substr(9))
+		if scouting.has(i): survey_target=i
+		return
+	if key=="settle_here" and scouting.has(survey_target):
+		var location=survey_target
+		scouting.clear()
+		if location==tile: order("found")
+		else: go(location)
+		return
+	if key in ["resources","yields","turn","wait","found","halt"]: scouting.clear()
+	if key.begins_with("rural") and managing:
+		var k=int(key.substr(5))
+		if Field.start(game,0,selected,parcel,k):
+			refresh_view()
+			audio.cue("city")
+			field_ping(parcel,Field.NAMES[k][lang]+tr2(" 开工"," started"))
+		return
+	if key in ["stop_crew","locate_crew","crew_mode"] and managing and game.cities.has(selected):
+		var c=game.cities[selected]
+		if key=="locate_crew" and c.crew.size():
+			parcel=c.crew.p
+			stage.look(parcel)
+			stage.zoom=7.0
+		elif key=="stop_crew" and Field.stop(game,0,selected):
+			refresh_view()
+			toast(tr2("已撤工，未用款项已返还","Work stopped. Unused gold returned."))
+		elif key=="crew_mode" and Field.mode(game,0,selected):
+			refresh_view()
+			audio.cue("learn")
+			field_ping(c.p,Field.MODES[c.use_mode][lang])
+		return
 	if key.begins_with("district"):
 		locate(int(key.substr(8)))
 		return
@@ -519,11 +559,14 @@ func order(key):
 			if game.cities.has(selected):
 				managing=not managing
 				if managing:
+					flash_end=0.
 					var town=game.cities[selected]
 					var worked=game.workforce(town)
 					parcel=worked[0] if worked.size() else town.p
+					if town.crew.size(): parcel=town.crew.p
 					stage.look(town.p)
-					stage.zoom=clampf(stage.zoom,10.8,13.)
+					stage.zoom=clampf(stage.zoom,9.4,12.) if game.fields else clampf(stage.zoom,10.8,13.)
+					if game.fields: stage.pan(Vector2(1.,0.))
 		"pave","claim","lock":
 			if not managing or not game.cities.has(selected): return
 			var ok=false
@@ -549,6 +592,7 @@ func order(key):
 			if c>=0:
 				choose(c)
 				refresh_view()
+				if game.fields: toast(tr2("按 L 规划乡建，工队可与市政项目同时施工","Press L to plan a rural site alongside city production."))
 				audio.cue("city")
 			else: toast(tr2("需要开拓者、移动力与合适的建城位置","An active settler and a valid site are required"))
 		"focus":
@@ -601,6 +645,7 @@ func key_input(e):
 			return
 		if overlays!="": show_panel("")
 		elif blueprint>=7 and page=="play": order("abort")
+		elif not scouting.is_empty() and page=="play": scouting.clear()
 		elif managing and page=="play": managing=false
 		elif editing: editing=false
 		elif page=="setup": order("back")
@@ -624,7 +669,7 @@ func key_input(e):
 	match e.keycode:
 		KEY_ENTER,KEY_KP_ENTER: order("turn")
 		KEY_TAB: order("next")
-		KEY_L: order("land")
+		KEY_L: order("survey_city" if game.fields and game.units.has(selected) and game.units[selected].k==5 else "land")
 		KEY_C:
 			if game.cities.has(selected): order("production")
 		KEY_B: order("found")
@@ -671,6 +716,12 @@ func tap_map(p,move_click):
 		else: toast(tr2("请点选城心五格内的地块","Choose a tile within five steps of town"))
 		last_motion=time
 		return
+	if not scouting.is_empty():
+		if not move_click:
+			if scouting.has(i): survey_target=i
+			else: toast(tr2("请选择有产出数字的城址，或按 L 返回","Select a marked site or press L to return"))
+			return
+		scouting.clear()
 	if game.saga and contact_at(i): return
 	if move_click:
 		go(i)
@@ -693,6 +744,7 @@ func tap_map(p,move_click):
 		order("production")
 		return
 	trails.clear()
+	scouting.clear()
 	tile=i
 	selected=-1
 

@@ -235,19 +235,42 @@ func valid_site(p:int,side:int=-1):
 		if a.distance(c.p,p)<4: return false
 	return true
 
+func new_town(side,p):
+	var index=states[side].count
+	var c={"loyalty":100,"hp":120,"hurt":0,"faith":-1,"id":next_id,"owner":side,"p":p,"pop":1,"food":0,"work":0,"areas":{},"built":[],"queue":[0],"focus":0,"name":side if index==0 else 4+(index-1)%6,"number":index}
+	Field.init(c)
+	if states[side].religion: c.faith=side
+	return c
+
+# A detached town goes through exactly the same labor and ledger calculations
+# as the first settlement. Only the visible first ring can be assessed.
+func prospect(side,id,p):
+	var u=units.get(id)
+	if not fields or u==null or u.owner!=side or u.k!=5 or p<0 or p>=a.n: return {}
+	if not visible[side][p] or not valid_site(p,side): return {}
+	for q in a.near[p]:
+		if not visible[side][q]: return {}
+	var c=new_town(side,p)
+	c.locks=[]
+	c.plots=Province.first_ring(self,c)
+	var net=yields_of(c)
+	var staff=workforce(c)
+	var resources=0
+	for q in c.plots:
+		if a.goods[q]: resources+=1
+	return {"net":net,"worker":staff[0] if staff.size() else -1,"plots":c.plots.size(),"goods":resources,
+		"grow":ceili(float(growth(c))/net[0]) if net[0]>0 else -1,"build":ceili(float(COST[0])/net[1])}
+
 func found(side:int,id:int)->int:
 	if frozen(): return -1
 	if not units.has(id): return -1
 	var u=units[id]
 	if u.owner!=side or u.k!=5 or u.ap<2 or not valid_site(u.p,side): return -1
-	var index=states[side].count
-	var c={"loyalty":100,"hp":120,"hurt":0,"faith":-1,"id":next_id,"owner":side,"p":u.p,"pop":1,"food":0,"work":0,"areas":{},"built":[],"queue":[0],"focus":0,"name":side if index==0 else 4+(index-1)%6,"number":index}
+	var c=new_town(side,u.p)
 	if not states[side].capital: states[side].capital=c.id
-	if states[side].religion: c.faith=side
 	states[side].count+=1
 	units.erase(id)
 	cities[next_id]=c
-	Field.init(c)
 	Province.charter(self,c)
 	next_id+=1
 	if side==0: note("found",c.id,c.p)

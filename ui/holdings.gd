@@ -10,6 +10,7 @@ func badge_for(k):
 	return Wonders.SIGNS[k-19] if k in Wonders.IDS else EMBLEMS[k-7]
 
 func show_panel(id):
+	if id!=overlays: flash_end=0.
 	super.show_panel(id)
 	var showing=id=="wonders" or (id=="" and blueprint in Wonders.IDS and page=="play")
 	if not showing:
@@ -113,6 +114,10 @@ func edge_tint(side):
 	return Color(Book.EDGES[game.states[side].people])
 
 func refresh_view():
+	field_cache.clear()
+	scouting.clear()
+	pulse_end=0.
+	if game.fields: study_progress=Study.counts(game,0)
 	if page=="play" and game.saga:
 		extras=Game.Crown.commerce(game,0)
 		if selected>0 and game.cities.get(selected,game.units.get(selected,{})).get("owner",-1)!=0:
@@ -203,6 +208,15 @@ func land_symbols():
 			color=SEA if game.roads[i] else IVORY
 		if key=="": continue
 		var mark=Districts.code(c,i)
+		if game.fields and taken and not mark:
+			var farm=game.memory[0].farm[i]
+			if farm:
+				key=Field.SIGIL[absi(farm)%10] if farm>0 else "work"
+				if farm<0: color=GOLD
+			var wash=Color("#dfb25836") if i==parcel else (Color("#4dac9d1d") if labor.has(i) else Color("#122a3929"))
+			var polygon=Geometry2D.convex_hull(hexagon(i,.91))
+			if polygon.size()>3: draw_colored_polygon(polygon.slice(0,polygon.size()-1),wash)
+			if i==parcel: marque(i,GOLD,2.1,.88)
 		if mark:
 			key=badge_for(abs(mark))
 			color=IVORY if mark>0 else GOLD
@@ -216,7 +230,7 @@ func land_symbols():
 			draw_circle(pos+Vector2(13,13),10,NAVY,true,-1,true)
 			icon("route",pos+Vector2(13,13),15,GOLD)
 		if taken and not mark and stage.cam.size<14.:
-			var out=a.income(i)
+			var out=Game.Field.value(game,c,i)
 			var width=0
 			for n in 3:
 				if out[n]: width+=34
@@ -238,6 +252,9 @@ func estate_panel():
 	var p=parcel
 	var x=size.x-327
 	var y=87
+	if game.fields:
+		rural_panel(c,p)
+		return
 	var box=Rect2(x,y,305,470)
 	plane(box,NAVY,GOLD,true)
 	hit(box,"panel")
@@ -323,7 +340,7 @@ func plan_panel():
 		text_at(x,y+276,189,terrain_name,20,IVORY,0,true)
 		text_at(x+184,y+277,142,tr2("邻接  ","Adjacency  ")+fmt(data.adj),17,SEA,2)
 		for i in 5: icon(SIGNS[i],Vector2(x+112+i*47,y+320),24,TINTS[i])
-		var base=a.income(parcel)
+		var base=Field.value(game,c,parcel)
 		var rows=[[base.x,base.y,base.z,0,0],data.loss,data.gross,data.delta]
 		for row in 4:
 			var yy=y+355+row*33
@@ -334,7 +351,9 @@ func plan_panel():
 				var v=rows[row][i]
 				center(x+112+i*47,yy,45,fmt(v) if v else "–",16,TINTS[i] if v>0 else (Color("#ff9b7f") if v<0 else MUTED))
 		text_at(x,y+499,328,tr2("预计 %d 回合后完工    ·    满意度 %d","Est. %d turns to finish    ·    Morale %d")%[data.turns,data.joy],16)
-		text_at(x,y+530,328,tr2("工期含前序项目，按当前产能估算","Includes queue, at current work rate"),15,MUTED)
+		if c.sites.has(parcel):
+			text_at(x,y+530,328,tr2("完工将替代","Replaces ")+Field.NAMES[c.sites[parcel].kind][lang]+tr2("，撤销可恢复"," on completion. Cancel to restore."),15,GOLD)
+		else: text_at(x,y+530,328,tr2("工期含前序项目，按当前产能估算","Includes queue, at current work rate"),15,MUTED)
 	else:
 		center(x+164,y+338,327,tr2("请选择地图上标记的地块","Select a marked tile on the map"),19,GOLD)
 		center(x+164,y+383,327,tr2("数字为该项资源的净变化","Numbers show the net yield change"),16,MUTED)
@@ -358,6 +377,9 @@ func survey():
 			values=Districts.output(game,c,kind,i)
 		else:
 			var v=game.a.income(i)
+			if m.farm[i]>0:
+				if not game.visible[0][i] or not game.cities.has(m.town[i]): continue
+				v=Field.value(game,game.cities[m.town[i]],i)
 			values=[v.x,v.y,v.z]
 		var fields=[]
 		for j in values.size():
@@ -421,3 +443,206 @@ func draw_survey():
 			icon(SIGNS[axis],Vector2(x+8,y),18,TINTS[axis])
 			var n=item.v[axis]
 			center(x+26,y,23,n,16,IVORY)
+
+const Field=Game.Field
+const Study=Game.Findings
+var field_cache={}
+var study_progress=[]
+var pulse_end=0.
+var pulse_cell=-1
+var pulse_label=""
+var ping_lang=0
+
+func field_quote(c,p,k):
+	var key=Vector3i(c.id,p,k)
+	if not field_cache.has(key): field_cache[key]=Field.preview(game,c,p,k)
+	return field_cache[key]
+
+func study_text(t,n):
+	if not game.fields: return ""
+	var j=Study.index(t,n)
+	if j<0: return ""
+	var s=game.states[0]
+	var topic=Study.TOPICS[j]
+	if j in s.findings: return tr2("见闻已记  +","Recorded  +")+str(s.findings[j])+"    ·    "+topic[3+lang]
+	if n in s.tracks[t].done: return tr2("已独立完成","Completed independently")
+	return topic[3+lang]+"   %d/%d"%[mini(topic[2],study_progress[j]),topic[2]]+tr2("    ·    最多 +","    ·    Up to +")+str(Study.award(game,j))
+
+func field_delta(v):
+	var row=PackedStringArray()
+	for i in 5:
+		if v[i]: row.append([["粮","Food "],["产","Work "],["金","Gold "],["科技","Sci "],["文化","Arts "]][i][lang]+fmt(v[i]))
+	return "   ".join(row) if row.size() else tr2("当前无净增益","No net change")
+
+func field_ping(p,word):
+	pulse_cell=p
+	pulse_label=word
+	ping_lang=lang
+	pulse_end=time+1.9
+
+func field_effect():
+	if managing or ping_lang!=lang or pulse_end<time or pulse_cell<0 or pulse_cell>=game.a.n or not game.visible[0][pulse_cell]: return
+	var age=1.-(pulse_end-time)/1.9
+	var pos=stage.cam.unproject_position(stage.land.anchor(pulse_cell))
+	var fade=clampf((1.-age)*4.,0.,1.)
+	var shade=Color(GOLD,fade)
+	if age<.7: marque(pulse_cell,Color(GOLD,1.-age/.7),3.,.45+.55*sqrt(age/.7))
+	pos.y-=67.+41.*sin(age*1.57)
+	var box=Rect2(pos-Vector2(96,18),Vector2(192,36))
+	plane(box,Color(NAVY,.91*fade),shade)
+	center(pos.x,pos.y,184,pulse_label,17,shade,true)
+
+func rural_card(c,p,k,x,y):
+	var v=field_quote(c,p,k)
+	var ok=game.states[0].gold>=v.price
+	var r=Rect2(x,y,332,69)
+	var hot=r.has_point(mouse) and ok
+	var ink=GOLD if ok else MUTED
+	var hint=Field.DESCR[k][lang]+"\n"+tr2("邻接","Beside ")+game.LABELS[Field.SPECIAL[k]][lang]+tr2("，主产出 +1","  +1 primary yield")
+	hint+="\n"+tr2("地块潜力   粮 %d   产 %d   金 %d","Tile potential   Food %d   Work %d   Gold %d")%[v.tile.x,v.tile.y,v.tile.z]
+	if not ok: hint=tr2("国库不足","Insufficient gold")+"\n"+hint
+	plane(r,TEAL if hot else Color("#162f40"),GOLD if hot else LINE)
+	crest(Vector2(x+28,y+34),20,Field.SIGIL[k],TINTS[Field.AXIS[k]])
+	text_at(x+58,y+20,165,Field.NAMES[k][lang],19,IVORY if ok else MUTED,0,true)
+	text_at(x+202,y+20,116,tr2("开工  %d 金","Start  %d gold")%v.price,16,ink,2)
+	var words=tr2("全城  ","City   ")+field_delta(v.delta) if v.employed else tr2("需调配市民，当前闲置","Unstaffed  ·  assign a worker")
+	text_at(x+58,y+48,264,words,15,SEA if v.employed else MUTED)
+	hit(r,"rural"+str(k),hint,ok)
+
+func rural_panel(c,p):
+	var a=game.a
+	var x=size.x-377
+	var y=82
+	var shell=Rect2(x-21,y,374,603)
+	plane(shell,NAVY,GOLD,true)
+	hit(shell,"panel")
+	var staff=game.workforce(c)
+	var owned=c.plots.has(p)
+	var pinned=c.locks.has(p)
+	var current=Districts.code(c,p)
+	var pulling=p in staff
+	var gold=game.states[0].gold
+	var job=c.crew
+	var live=not job.is_empty()
+	var mature=c.sites.values().any(func(s):return s.days>=Field.MATURITY)
+	crest(Vector2(x+18,y+37),19,"claim",GOLD)
+	text_at(x+50,y+36,191,place(c)+tr2("  ·  乡建","  ·  Land"),23,GOLD,0,true)
+	text_at(x+234,y+36,98,tr2("国库 %d","%d gold")%gold,16,TINTS[2],2)
+	text_at(x,y+79,167,tr2("市民 %d   锁定 %d","Labor %d    Pinned %d")%[c.pop,c.locks.size()],16)
+	var limit=Land.threshold(game,c)
+	text_at(x+160,y+79,172,tr2("扩张  %d / %d  文化","Border  %d / %d  arts")%[c.influence,limit],15,TINTS[4],2)
+	bar(x,y+96,332,float(c.influence)/limit,TINTS[4])
+	var terrain=a.NAMES[a.biome[p]][lang]+(tr2(" · 河谷"," · River") if a.river[p]>=0 else "")
+	if a.goods[p]: terrain+=" · "+a.GOODS[a.goods[p]][lang]
+	var label=tr2("在岗","Staffed") if pulling else tr2("闲置","Idle")
+	if not owned: label=tr2("城心","Center") if c.p==p else (tr2("区外","Outside") if game.claim[p] else tr2("无主","Free"))
+	if current: label=tr2("建成","Built") if current>0 else tr2("预留","Reserved")
+	text_at(x,y+130,244,terrain,20,IVORY,0,true)
+	text_at(x+249,y+130,83,label,16,SEA,2)
+	var v=Field.value(game,c,p)
+	for i in 3:
+		var px=x+111*i
+		draw_rect(Rect2(px,y+151,106,38),Color("#ffffff0e"))
+		icon(SIGNS[i],Vector2(px+29,y+170),21,TINTS[i])
+		text_at(px+48,y+170,56,fmt(v[i]),18,IVORY)
+	if owned:
+		button(Rect2(x,y+203,160,41),"lock",tr2("解锁市民","Unpin") if pinned else tr2("锁定市民","Pin worker"),"lock",false,not current and (pinned or c.locks.size()<c.pop),tr2("优先让市民在此工作。人手不足时请先解除其他锁定。","Prioritize this tile. Unpin another if all workers are assigned."),16)
+	else:
+		button(Rect2(x,y+203,160,41),"claim",tr2("购地  12 金","Annex   12"),"claim",false,Land.border(game,c,p) and gold>=Land.ANNEX,tr2("购买城心两格内相邻的无主地","Buy adjacent land within two tiles"),16)
+	button(Rect2(x+170,y+203,162,41),"pave",tr2("已铺路","Road built") if game.roads[p] else tr2("修路  4 金","Road   4"),"route",false,Land.can_pave(game,c,p) and gold>=Land.PAVE,tr2("沿已有道路延伸。连通两城后各加 1 产能和 2 金。","Extend a road. Linked towns gain 1 work and 2 gold."),16)
+	divider(x,y+264,332)
+	text_at(x,y+287,168,tr2("地方工队","Local crew"),18,GOLD,0,true)
+	text_at(x+143,y+287,189,tr2("施工 2 回合  ·  每回合 −1 产","2 turns   ·   −1 work / turn"),15,MUTED,2)
+	if live:
+		plane(Rect2(x,y+309,332,147),Color("#132f40"),LINE)
+		icon(Field.SIGIL[job.kind],Vector2(x+31,y+338),29,GOLD)
+		text_at(x+58,y+337,149,Field.NAMES[job.kind][lang],20,IVORY,0,true)
+		text_at(x+188,y+337,125,tr2("剩 %d 回合","%d turns left")%job.left,16,SEA,2)
+		bar(x+18,y+365,296,float(Field.DURATION-job.left)/Field.DURATION,SEA)
+		button(Rect2(x+16,y+389,137,44),"locate_crew",tr2("查看工地","Locate"),"eye",false,true,tr2("将镜头移至工地","Center on this site"),16)
+		button(Rect2(x+163,y+389,153,44),"stop_crew",tr2("撤工  退 %d 金","Stop  +%d gold")%(job.paid*job.left/Field.DURATION),"",false,true,tr2("按剩余工期退款，已投入的产能不返还","Refund unused turns. Work spent is lost."),16)
+	elif current or not owned:
+		center(x+166,y+358,323,game.LABELS[abs(current)][lang] if current else tr2("选择城外的一块辖地","Pick a plot outside the center"),20,IVORY,true)
+		center(x+166,y+399,322,tr2("区域与乡建共用土地","Districts share land with rural sites") if current else tr2("青色为在岗，金色可购买","Teal marks workers. Gold marks land for sale."),15,MUTED)
+	elif c.sites.has(p):
+		var site=c.sites[p]
+		text_at(x,y+331,189,Field.NAMES[site.kind][lang],22,IVORY,0,true)
+		text_at(x+182,y+331,148,tr2("熟练  %d / 5","Mastery  %d / 5")%site.days,16,SEA,2)
+		bar(x,y+357,332,site.days/5.,SEA)
+		text_at(x,y+391,332,Field.DESCR[site.kind][lang],16)
+		var paired=Field.paired(game,c,p,site.kind)
+		text_at(x,y+422,332,(tr2("已协作   ","Paired   ") if paired else tr2("邻接加成   ","Pair with   "))+game.LABELS[Field.SPECIAL[site.kind]][lang]+tr2("  ·  主产出 +1","  ·  +1 primary"),16,SEA if paired else MUTED)
+	else:
+		var choices=Field.kinds(game,c,p)
+		for j in choices.size(): rural_card(c,p,choices[j],x,y+307+76*j)
+		if choices.size()<2:
+			text_at(x,y+411,332,tr2("沿路或紧邻城心的陆地可设行商驿","Roads or the city center allow inns on land"),15,MUTED)
+	divider(x,y+472,332)
+	text_at(x,y+497,332,tr2("在岗满 5 回合可切换全城熟练设施的收益","After 5 staffed turns, change all mature sites"),15,MUTED)
+	var summary=[["主产出 +1","Primary yield +1"],["科技 +1","Science +1"],["金币 +2","Gold +2"]][c.use_mode][lang]
+	button(Rect2(x,y+521,216,52),"crew_mode",Field.MODES[c.use_mode][lang]+"  ·  "+summary,"",false,mature,tr2("循环切换全城熟练设施的收益，每处在岗设施单独结算。","Cycle all mature sites between local supply, science and exports. Staffed sites only."),16)
+	button(Rect2(x+225,y+521,107,52),"land",tr2("完成  L","Done  L"),"",true,true,tr2("返回地图  L","Back to map  L"),17)
+
+var scouting={}
+var survey_target=-1
+
+func inspect_ring():
+	if not game.fields or not game.units.has(selected) or game.units[selected].k!=5: return
+	for p in trails.keys()+[tile]:
+		var row=game.prospect(0,selected,p)
+		if row.is_empty(): continue
+		row.cost=trails[p][0] if p!=tile else 0
+		scouting[p]=row
+	if scouting.is_empty():
+		toast(tr2("本回合没有可勘察的合法城址","No visible sites in reach this turn"))
+		return
+	resources=false
+	show_yields=false
+	survey_target=tile if scouting.has(tile) else scouting.keys()[0]
+	stage.look(tile)
+	stage.zoom=clampf(stage.zoom,7.6,10.)
+	stage.pan(Vector2(.9,0.))
+
+func survey_panel():
+	var u=game.units[selected]
+	for p in scouting:
+		var pos=stage.cam.unproject_position(stage.land.anchor(p))+Vector2(0.,24.)
+		var info=scouting[p]
+		var r=Rect2(pos-Vector2(51,18),Vector2(102,36))
+		var active=p==survey_target
+		var edge=GOLD if active else SEA
+		if active: marque(p,GOLD,3.,.85)
+		plane(r,TEAL if active or r.has_point(mouse) else SHADE,edge)
+		for i in 2:
+			icon(SIGNS[i],pos+Vector2(-36+49*i,0),18,TINTS[i])
+			center(pos.x-13+49*i,pos.y,27,info.net[i],16,IVORY)
+		hit(r,"survey_at"+str(p),tr2("查看首轮净粮食与产能，不移动队伍","Inspect starting food and work. No movement."),true)
+	var a=game.a
+	var row=scouting[survey_target]
+	var x=size.x-352
+	var y=86
+	var box=Rect2(x-20,y,348,452)
+	plane(box,NAVY,GOLD,true)
+	hit(box,"panel")
+	var at=survey_target==tile
+	var soon=u.ap-row.cost>=2
+	crest(Vector2(x+20,y+38),19,"map",GOLD)
+	text_at(x+51,y+38,251,tr2("城址勘察","Settlement survey"),24,GOLD,0,true)
+	var terrain=a.NAMES[a.biome[survey_target]][lang]
+	if a.river[survey_target]>=0: terrain+=tr2("  ·  河谷","  ·  River")
+	text_at(x,y+82,160,terrain,18,IVORY)
+	text_at(x+167,y+82,140,tr2("可立即建城","Settle this turn") if soon else tr2("下回合建城","Settle next turn"),16,SEA if soon else GOLD,2)
+	divider(x,y+106,306)
+	for i in 3:
+		icon(SIGNS[i],Vector2(x+120+73*i,y+131),22,TINTS[i])
+	for j in 2:
+		var candidate=tile if not j else survey_target
+		var ry=y+164+35*j
+		draw_rect(Rect2(x,ry-16,307,32),TEAL if j else Color("#ffffff0a"))
+		text_at(x+11,ry,82,tr2("原地","Here") if not j else tr2("所选","Selected"),16)
+		for i in 3: center(x+120+i*73,ry,58,fmt(scouting[candidate].net[i]) if scouting.has(candidate) else "–",18,TINTS[i])
+	text_at(x,y+244,302,tr2("辖地 %d 格    ·    资源 %d 处","%d outer plots   ·   %d resources")%[row.plots,row.goods],17)
+	text_at(x,y+274,304,tr2("人口增长约 %d 回合    ·    粮仓约 %d 回合","Growth ~%d turns   ·   Granary ~%d turns")%[row.grow,row.build],16)
+	text_at(x,y+310,308,tr2("按当前分工和法令估算，不计新商路","Current labor and laws, before new trade"),15,MUTED)
+	text_at(x,y+339,308,tr2("点地图数字比较。移动消耗 ","Click figures to compare. Move cost ")+movement(row.cost),15,SEA)
+	button(Rect2(x,y+370,307,54),"settle_here",tr2("原地建城","Found here") if at else tr2("仅移动至所选地块","Move only"),"town" if at else "arrow",true,not at or soon,tr2("在当前位置建城","Found a town on this tile") if at else tr2("先移动，抵达后再决定是否建城","Move first. Choose to settle after arrival."),18)

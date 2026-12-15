@@ -128,7 +128,13 @@ func ribbon(x,y,w,h,n,tr):
 		dep=Game.Paths.BRANCHES[index][n-2][lang]+tr2(" 或 "," or ")+Game.Paths.BRANCHES[index][n-1][lang]
 	elif n/3>0: dep=Game.Paths.BRANCHES[index][n-n%3-1][lang]
 	if n==23: benefit+="   ·   "+game.job(0,16+index)[lang]
-	hit(r,key,caption+"    "+benefit+"\n"+tr2("前置   ","Requires   ")+dep+"\n"+(tr2("已完成","Completed") if learned else tr2("点击规划所需前置，改选保留投入","Click to plan prerequisites. Partial work is kept.")),not learned)
+	var hint=study_text(index,n)
+	if hint!="":
+		var j=Study.index(index,n)
+		var got=j in game.states[0].findings
+		if not learned or got: jewel(x+w-10,y+10,4.,SEA if got else GOLD)
+		hint+="\n"
+	hit(r,key,caption+"    "+benefit+"\n"+hint+tr2("前置   ","Requires   ")+dep+"\n"+(tr2("已完成","Completed") if learned else tr2("点击规划所需前置，改选保留投入","Click to plan prerequisites. Partial work is kept.")),not learned)
 
 func paths_panel():
 	var p=dialog(tr2("知识航图","Atlas of knowledge"),1250,770)
@@ -174,17 +180,27 @@ func paths_panel():
 	var y=p.y+524
 	if tr.queue.size():
 		var route=PackedStringArray()
-		var total=0
+		var target=tr.queue[0]
+		var total=Game.Paths.price(t,target)-tr.spent.get(target,0)
 		for n in tr.queue:
-			total+=Game.Paths.price(t,n)-tr.spent.get(n,0)
 			if route.size()<6: route.append(Game.Paths.BRANCHES[t][n][lang])
 		var label="   ›   ".join(route)
 		if tr.queue.size()>6: label+="   …   "+Game.Paths.BRANCHES[t][tr.queue[-1]][lang]
 		text_at(p.x,y,951,label,19,IVORY,0,true)
-		var eta=tr2("等待产出","Paused") if inc[3+t]<=0 else tr2("约 %d 回合","~%d turns")%ceili(float(total)/maxi(inc[3+t],1))
+		var eta=tr2("等待产出","Paused") if inc[3+t]<=0 else tr2("下一项约 %d 回合","Next in ~%d turns")%ceili(float(total)/maxi(inc[3+t],1))
 		text_at(p.x+971,y,198,eta,18,GOLD,2)
 	else: center(p.x+585,y,940,tr2("此领域已全部完成","Every branch is complete"),23,SEA)
 	divider(p.x+3,p.y+559,1164)
+	if game.fields:
+		var item=tr.queue[0] if tr.queue.size() else -1
+		var pointing=under(mouse)[1]
+		if pointing.begins_with("node"): item=int(pointing.substr(4))
+		var hint=study_text(t,item)
+		if hint!="":
+			var title=Game.Paths.BRANCHES[t][item][lang]
+			text_at(p.x+8,p.y+593,746,tr2("见闻    ","Field notes    ")+title+"     /     "+hint,18,SEA)
+			text_at(p.x+758,p.y+593,402,tr2("回合末结算一次，保留最后 1 点研究","Once at turn end. Leaves 1 point to learn."),16,MUTED,2)
+			return
 	center(p.x+585,p.y+596,1166,tr2("每时代上下两项任选其一，完成中间节点后进入下一时代。点击远处节点规划路线，拖拽平移，滚轮缩放。","Choose a top or bottom branch, then the middle milestone. Click a goal to plan. Drag to pan or scroll to zoom."),18,MUTED)
 
 func open_foreign(j=-1):
@@ -442,6 +458,10 @@ func handbook():
 	rows.insert(1,["城市与地块","按 U 查看各城待办和产出，点击城名定位。Y 查看地块产出，V 查看资源。","City overview","U lists towns and work. Select a name to visit it. Y shows yields, V shows resources."])
 	if Wonders.enabled(game):
 		rows.insert(3,["世界奇观","选中城市按 O 查看奇观和选址。每城限一座，竞建落选会保留生产力。","Wonders","Select a town and press O to plan a wonder. One per town. Lost races retain work."])
+	if game.fields:
+		rows[0]=["勘察与建城","开拓者按 L 比较城址，按 B 就地建城。C 安排生产，选中城市按 L 开始乡建。","Settlement","L compares sites, B settles, C queues production. L in a town opens rural works."]
+		rows[1]=["乡建与经营","有市民工作才有收益。累计 5 回合后可转为科研或外销。U 查看各城，Y 看产出。","Rural work","Staff a site for 5 turns to specialize. U lists towns. Y shows tile yields."]
+		rows[2]=["研究与见闻","按 T 悬停带菱形的知识卡，查看加速条件。转向其他分支不会丢失进度。","Field notes","T shows both trees. Hover a diamond card for its task. Switching keeps progress."]
 	for i in rows.size():
 		var y=p.y+15+i*49
 		text_at(p.x,y,152,rows[i][lang*2],19,GOLD,0,true)

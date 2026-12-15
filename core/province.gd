@@ -11,15 +11,19 @@ static func allocate(g,c,p):
 	g.claim[p]=c.id
 	c.plots.append(p)
 
+static func first_ring(g,c):
+	var plots=[]
+	for p in g.a.near[c.p]:
+		if usable(g,p) and not g.claim[p] and g.roads[p] in [0,c.owner+1]: plots.append(p)
+	return plots
+
 static func charter(g,c):
 	c.plots=[]
 	c.locks=[]
 	c.influence=0
 	g.claim[c.p]=c.id
 	g.roads[c.p]=c.owner+1
-	for p in g.a.near[c.p]:
-		if usable(g,p) and not g.claim[p] and g.roads[p] in [0,c.owner+1]:
-			allocate(g,c,p)
+	for p in first_ring(g,c): allocate(g,c,p)
 	reconnect(g)
 
 static func border(g,c,p):

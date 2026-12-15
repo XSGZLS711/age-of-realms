@@ -15,7 +15,7 @@ func capture(label,resolution):
 		if frame>=2 and get_viewport().get_texture().get_size()==Vector2(resolution): break
 	var image=get_viewport().get_texture().get_image()
 	assert(image.get_size()==resolution,"Unexpected drawable size at "+label)
-	var root=ProjectSettings.globalize_path("res://").path_join("../work/v5/")
+	var root=ProjectSettings.globalize_path("res://").path_join("../work/v6/")
 	DirAccess.make_dir_recursive_absolute(root)
 	assert(image.save_jpg(root+label+".jpg",.944)==OK)
 	print("CAPTURE ",label," ",image.get_size()," lang ",view.lang)
@@ -24,7 +24,7 @@ func shot(label):
 	await get_tree().create_timer(.45 if not headless else .01).timeout
 	if not headless:
 		await capture(label,NORMAL)
-		if label not in ["English","Skyline48","Night48","Skyline67","Night67"]:
+		if label not in ["English","Skyline48","Night48","Skyline56","Night56"]:
 			# Cinematic input is locked to skip/stay, so set the QA locale
 			# on the viewport directly rather than sending a blocked command.
 			var original=view.lang
@@ -116,6 +116,38 @@ func press(key):
 	click(key)
 	await get_tree().process_frame
 
+# Optional video evidence. Only camera and HUD state are varied, never game data.
+func footage(p,number,wide=false):
+	if headless or not OS.get_cmdline_user_args().has("--film"): return
+	var dir=ProjectSettings.globalize_path("res://").path_join("../qa6/take%d/"%number)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var camera=view.stage
+	var pose=[camera.target,camera.yaw,camera.zoom,camera.tilt,view.landscape]
+	var before=view.game.snapshot().duplicate(true)
+	view.landscape=true
+	camera.zoom=6.3 if wide else 4.25
+	camera.yaw=.02
+	camera.tilt=38.
+	camera.look(p,true)
+	for step in 7: await get_tree().process_frame
+	for step in 90:
+		var t=step/89.
+		camera.yaw=.02+.58*t
+		camera.zoom=(6.3 if wide else 4.25)-.67*t
+		camera.update_cam(1.)
+		await RenderingServer.frame_post_draw
+		var frame=get_viewport().get_texture().get_image()
+		assert(frame.save_jpg(dir+"%04d.jpg"%step,.928)==OK)
+		await get_tree().process_frame
+	camera.target=pose[0]
+	camera.yaw=pose[1]
+	camera.zoom=pose[2]
+	camera.tilt=pose[3]
+	view.landscape=pose[4]
+	camera.update_cam(1.)
+	assert(before==view.game.snapshot())
+	print("FILM captured ",number)
+
 func run(hud):
 	view=hud
 	headless=DisplayServer.get_name()=="headless"
@@ -133,6 +165,15 @@ func run(hud):
 	assert(g.saga and g.states[0].people==4 and g.states.size()==4)
 	await shot("Landing")
 	var prior=g.snapshot().duplicate(true)
+	await press("survey_city")
+	assert(view.scouting.has(view.tile) and view.scouting.size()>=2)
+	var here=view.scouting[view.tile].net
+	var elsewhere=view.scouting.keys().filter(func(i):return i!=view.tile)[0]
+	await press("survey_at"+str(elsewhere))
+	assert(view.survey_target==elsewhere)
+	await shot("Survey")
+	await press("survey_city")
+	assert(view.scouting.is_empty() and prior==g.snapshot())
 	await press("yields")
 	assert(view.show_yields and not view.resources and not view.survey_tiles.is_empty())
 	for entry in view.survey_tiles:
@@ -147,7 +188,22 @@ func run(hud):
 	await press("found")
 	var id=view.selected
 	var c=g.cities[id]
+	assert(g.fields and g.yields_of(c)==here)
+	print("PASS previewed reachable settlements and predicted actual city income")
+	var old_budget=g.states[0].gold
+	await press("land")
+	var plot0=view.parcel
+	var initial=g.Field.kinds(g,c,plot0)[0]
+	await shot("Fieldwork")
+	await press("rural"+str(initial))
+	assert(c.crew.p==plot0 and view.stage.models.hamlets[plot0].code==-initial)
+	await press("locate_crew")
+	await shot("Foundations")
+	await press("stop_crew")
+	assert(g.states[0].gold==old_budget and c.crew.is_empty())
+	await press("land")
 	await press("paths0")
+	await shot("Study")
 	await press("node1")
 	assert(g.states[0].tracks[0].queue==[1])
 	await press("paths1")
@@ -194,6 +250,13 @@ func run(hud):
 	var celebrated=false
 	for iter in 120:
 		if g.results.size(): break
+		if g.turn==3:
+			assert(c.sites.size()>0)
+			var site=c.sites.keys()[0]
+			view.stage.zoom=5.1
+			view.stage.look(site,true)
+			await shot("Harvest")
+			await footage(site,1)
 		if g.turn==10:
 			await press("save")
 			var data=g.snapshot().duplicate(true)
@@ -204,6 +267,25 @@ func run(hud):
 			g=view.game
 			assert(data==g.snapshot())
 			c=g.cities[id]
+		if g.turn==12:
+			view.choose(id)
+			var target=-1
+			for cell in c.sites:
+				if c.sites[cell].days==5 and cell not in c.areas.values():
+					target=cell
+					break
+			assert(target>=0)
+			var previous=c.use_mode
+			await press("land")
+			view.order("plot"+str(target))
+			await press("crew_mode")
+			await shot("Stewardship")
+			await press("crew_mode")
+			await press("crew_mode")
+			assert(c.use_mode==previous)
+			await press("land")
+			await footage(c.p,2,true)
+			print("PASS land panel, funded order, crew location, refund, yield modes and models")
 		if g.turn==15:
 			view.choose(id)
 			view.stage.zoom=5.7
@@ -286,14 +368,15 @@ func run(hud):
 			await shot("English")
 			await press("close")
 			view.order("lang")
-		if g.turn==48 or g.turn==67:
+		if g.turn==48 or g.turn==56:
 			view.choose(id)
 			view.stage.zoom=5.2
 			view.stage.yaw=.33
 			view.stage.tilt=39.
 			view.stage.look(c.p,true)
 			await shot("Metropolis"+str(g.turn))
-			if g.turn==67: await compare_details("Late")
+			if g.turn==56: await compare_details("Late")
+			if g.turn==48: await footage(c.p,3,true)
 			view.landscape=true
 			await shot("Skyline"+str(g.turn))
 			view.order("dusk")
