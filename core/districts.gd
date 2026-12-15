@@ -16,6 +16,14 @@ const RULE=[
 	["相邻市中心和区域增加文化，满意度 +18","Culture near town and districts. Morale +18"]]
 const ROWS=[["城址","Center"],["市民","Workers"],["建筑","Buildings"],["文明与法令","Realm & laws"],["商路","Trade"],["区域","Districts"],["民意","Morale"]]
 
+const Wonders=preload("res://core/wonders.gd")
+
+static func used(c):
+	return c.areas.size()-int(Wonders.has_site(c))
+
+static func axis(k):
+	return Wonders.AXIS[k-Wonders.FIRST] if k in Wonders.IDS else AXIS[k-7]
+
 static func capacity(c):
 	return mini(5,2+c.pop/2)
 
@@ -25,8 +33,11 @@ static func code(c,p):
 	return k if c.built.has(k) else -k
 
 static func valid(g,c,k,p):
-	if k not in KINDS or c.areas.size()>=capacity(c) or c.areas.has(k) or c.queue.size()>=5: return false
+	if k not in KINDS and k not in Wonders.IDS: return false
+	if c.areas.has(k) or c.queue.size()>=5: return false
+	if k in KINDS and used(c)>=capacity(c): return false
 	if not c.plots.has(p) or g.claim[p]!=c.id or c.locks.has(p) or p in c.areas.values(): return false
+	if k in Wonders.IDS: return Wonders.available(g,c,k) and Wonders.terrain(g,c,k,p)
 	var a=g.a
 	if k==PORT:
 		return a.biome[p]==a.REEF and a.near[p].any(func(j): return a.walk(j))
@@ -37,6 +48,7 @@ static func sites(g,c,k):
 	return c.plots.filter(func(p):return valid(g,c,k,p))
 
 static func adjacency(g,c,k,p):
+	if k in Wonders.IDS: return Wonders.adjacency(g,c,k,p)
 	var a=g.a
 	var total=0
 	for q in [p]+a.near[p]:
@@ -59,6 +71,7 @@ static func adjacency(g,c,k,p):
 	return total
 
 static func output(g,c,k,p):
+	if k in Wonders.IDS: return Wonders.output(g,c,k,p)
 	var row=[0,0,0,0,0]
 	row[AXIS[k-7]]=[3,3,5,2,3][k-7]+adjacency(g,c,k,p)
 	return row
@@ -67,7 +80,7 @@ static func mood(g,c):
 	var luxury=g.workforce(c).any(func(p):return g.a.goods[p]==3)
 	var s=g.states[c.owner]
 	var extra=s.perks.get("spirit",0)+int(s.cargo[1]>0)*5 if g.saga else 0
-	return clampi(74+extra+g.Mandates.morale(g,c)-c.pop*4+8*int(luxury)+5*int(g.linked.has(c.id))+18*int(c.built.has(STAGE))-12*int(c.built.has(KILN)),0,100)
+	return clampi(74+extra+12*int(20 in c.built)+g.Mandates.morale(g,c)-c.pop*4+8*int(luxury)+5*int(g.linked.has(c.id))+18*int(c.built.has(STAGE))-12*int(c.built.has(KILN)),0,100)
 
 static func ledger(g,c):
 	var s=g.states[c.owner]

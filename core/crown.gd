@@ -41,7 +41,7 @@ static func state(g,i,opt):
 
 static func supplies(g,c):
 	var s=g.states[c.owner]
-	var available=s.perks.get("power",0)+5*int(15 in c.built)
+	var available=s.perks.get("power",0)+5*int(15 in c.built)+7*int(24 in c.built)
 	var demand=(1+c.pop/5+int(10 in c.built)) if s.era>=4 else 0
 	return [available,demand]
 
@@ -52,7 +52,7 @@ static func commerce(g,i):
 		if c.owner!=i: continue
 		var e=supplies(g,c)
 		gain[0]+=1+s.perks.get("faith",0)+3*int(14 in c.built)+int(s.people==6 and 12 in c.built)
-		gain[1]+=1+s.perks.get("voice",0)+int(s.people==7)+int(6 in c.built)
+		gain[1]+=1+s.perks.get("voice",0)+int(s.people==7)+int(6 in c.built)+4*int(22 in c.built)
 		gain[2]+=e[0]
 		gain[3]+=e[1]
 		for p in [c.p]+g.workforce(c)+c.areas.values():

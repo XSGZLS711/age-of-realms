@@ -5,7 +5,8 @@ const Province=preload("res://core/province.gd")
 const Districts=preload("res://core/districts.gd")
 const Estuary=preload("res://core/estuary.gd")
 const Mandates=preload("res://core/mandates.gd")
-const RULES=4
+const Wonders=preload("res://core/wonders.gd")
+const RULES=5
 const Lineages=preload("res://core/lineages.gd")
 const Paths=preload("res://core/paths.gd")
 const Crown=preload("res://core/crown.gd")
@@ -22,8 +23,8 @@ var final_turn=0
 var limit=60
 
 const LIMIT=60
-const COST=[18,24,28,32,14,38,36,32,44,36,40,38,32,44,42,65,260,140,50]
-const LABELS=[["粮仓","Granary"],["工坊","Workshop"],["市集","Market"],["学舍","School"],["探索队","Scouts"],["开拓者","Settlers"],["会馆","Guildhall"],["水轮庄园","Mill estate"],["星轨院","Orrery"],["灯塔港","Beacon port"],["铜炉坊","Foundry"],["露天剧场","Theater"],["特色建筑","Landmark"],["编队","Cohort"],["圣庭","Sanctuary"],["电站","Generator"],["远星帆","Star sail"],["万象馆","Gallery"],["城墙","City walls"]]
+const COST=[18,24,28,32,14,38,36,32,44,36,40,38,32,44,42,65,260,140,50,54,78,108,136,169,218]
+const LABELS=[["粮仓","Granary"],["工坊","Workshop"],["市集","Market"],["学舍","School"],["探索队","Scouts"],["开拓者","Settlers"],["会馆","Guildhall"],["水轮庄园","Mill estate"],["星轨院","Orrery"],["灯塔港","Beacon port"],["铜炉坊","Foundry"],["露天剧场","Theater"],["特色建筑","Landmark"],["编队","Cohort"],["圣庭","Sanctuary"],["电站","Generator"],["远星帆","Star sail"],["万象馆","Gallery"],["城墙","City walls"],["流泉层苑","Spring Terraces"],["风鸣长廊","Wind Arcade"],["天穹书库","Astral Library"],["千帆水门","Sailgate"],["曙光钟楼","Dawn Chimes"],["极光花穹","Aurora Garden"]]
 const FACTIONS=Lineages.NAMES
 const TOWNS=[["曦港","Dawnhaven"],["石冠","Craghold"],["青枝","Greenbough"],["穗川","Sheaford"],["星涧","Starbrook"],["白帆","Whitesail"],["远汀","Farstrand"],["云阶","Skystep"],["晨雾","Morningmist"],["碧野","Emerald"]]
 const FOCI=[["均衡","Balanced"],["粮食","Food"],["生产","Industry"],["金币","Gold"]]
@@ -74,6 +75,7 @@ func start(opt:Dictionary):
 	saga=opt.get("saga",false)
 	limit=(180 if opt.get("limit",120)==180 else 120) if saga else LIMIT
 	a.build(opt)
+	a.config.wonders=saga and opt.get("wonders",true)
 	prepare_maps()
 	for side in a.starts.size():
 		states.append({"gold":25,"science":0,"culture":0,"contacts":[],"count":0})
@@ -246,7 +248,7 @@ func found(side:int,id:int)->int:
 	return c.id
 
 func housing(c):
-	return states[c.owner].perks.get("space",0)+3+2*int(c.built.has(Districts.ESTATE))+3*int(c.built.has(0))+int(level(states[c.owner].science)>=2)+2*int(level(states[c.owner].science)>=4)
+	return states[c.owner].perks.get("space",0)+3+3*int(19 in c.built)+2*int(c.built.has(Districts.ESTATE))+3*int(c.built.has(0))+int(level(states[c.owner].science)>=2)+2*int(level(states[c.owner].science)>=4)
 
 func growth(c):
 	return 11+c.pop*6
@@ -326,7 +328,7 @@ func focus(side,id):
 	if cities.has(id) and cities[id].owner==side: cities[id].focus=(cities[id].focus+1)%4
 
 func price(c):
-	if c.queue.is_empty() or c.queue[0] in [16,17]: return 0
+	if c.queue.is_empty() or c.queue[0] in [16,17] or c.queue[0] in Wonders.IDS: return 0
 	return maxi(0,COST[c.queue[0]]-c.work)*4
 
 func buy(side,id):
@@ -355,10 +357,11 @@ func settle(c,v):
 	if c.queue.is_empty(): return
 	var k=c.queue[0]
 	c.work+=v[1]
-	if c.work>=COST[k]: finish_project(c)
+	if k not in Wonders.IDS and c.work>=COST[k]: finish_project(c)
 
 func finish_project(c):
 	var k=c.queue[0]
+	if k in Wonders.IDS: return false
 	if k==16:
 		var grid=Crown.supplies(self,c)
 		if grid[0]<grid[1]:
@@ -428,7 +431,8 @@ func automate(side:int):
 			migrating=true
 			continue
 		if saga and Crown.strategy(self,c): continue
-		if (c.areas.size()<2 or c.built.size()>=5) and Districts.invest(self,c): continue
+		if Wonders.invest(self,c): continue
+		if (Districts.used(c)<2 or c.built.size()>=5) and Districts.invest(self,c): continue
 		for k in ([1,3,2,6,0] if states[side].people==1 else [6,0,2,1,3]):
 			if plan(side,c.id,k): break
 
@@ -463,7 +467,9 @@ func advance():
 			if level(s.science)>old: note("tech",level(s.science)-1)
 			if level(s.culture)>prev: note("civic",level(s.culture)-1)
 	for c in cities.values(): settle(c,projected[c.id])
-	if saga: Crown.settle(self,extra)
+	if saga:
+		Wonders.resolve(self)
+		Crown.settle(self,extra)
 	for u in units.values():
 		u.ap=2*speed(u.owner,u.k)
 		u.wait=false
@@ -544,7 +550,7 @@ func restore(file:String)->bool:
 	var data=read_payload(file)
 	if data.is_empty(): return false
 	var s=bytes_to_var(data)
-	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,RULES]: return false
+	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,4,RULES]: return false
 	for key in ["map","states","units","cities","turn","next","seen","events","results","continued"]:
 		if not s.has(key): return false
 	if not s.map is Dictionary or not s.map.get("width") in [60,72] or not s.map.get("height") in [40,48]: return false
@@ -555,7 +561,7 @@ func restore(file:String)->bool:
 	for m in s.seen:
 		if not m is PackedByteArray or m.size()!=cells: return false
 	if s.version>=2 and (s.roads.size()!=cells or s.memory.size()!=s.states.size()): return false
-	if s.version==RULES:
+	if s.version>=4:
 		for key in ["treaties","ballot","edict","ending","record","winners","final_turn"]:
 			if not s.has(key): return false
 		treaties=s.treaties
@@ -568,6 +574,7 @@ func restore(file:String)->bool:
 		saga=s.map.get("saga",false)
 		limit=s.map.get("limit",120) if saga else LIMIT
 	a.build(s.map)
+	if s.version<5: a.config.wonders=false
 	prepare_maps()
 	turn=s.turn
 	next_id=s.next
