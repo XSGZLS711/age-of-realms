@@ -45,6 +45,9 @@ func run(hud):
 	await press("freight2")
 	await shot("TradeAtlas")
 	await clip(1,88)
+	await press("portAt1")
+	assert(view.charter_kind==2 and view.itinerary().p==view.charters[1].p)
+	await press("destBack")
 	await press("destNext")
 	assert(view.itinerary().p!=quay)
 	var inland=view.itinerary().p
@@ -107,6 +110,10 @@ func run(hud):
 			view.stage.twilight()
 			await clip(7,90,true)
 			if not headless: await get_tree().create_timer(1.45).timeout
+			if not headless:
+				assert(fleet.ports[quay][2].visible and fleet.ports[quay][2].light_energy>1.)
+				assert(view.audio.title=="windward" and view.audio.score.playing and view.audio.passage_level>.6)
+				print("PASS native dock lights and synchronized audio playback")
 			await shot("QuayDusk")
 			view.stage.twilight()
 			view.landscape=false

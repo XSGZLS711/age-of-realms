@@ -58,9 +58,6 @@ func build_port(p):
 	lamp.light_color=Color("#ffae59")
 	lamp.omni_range=1.36
 	lamp.omni_attenuation=1.18
-	lamp.distance_fade_enabled=true
-	lamp.distance_fade_begin=10.
-	lamp.distance_fade_length=7.
 	lamp.visible=false
 	building.add_child(lamp)
 	ports[p]=[building,flag,lamp]
@@ -190,11 +187,14 @@ func animate(s,dt):
 
 func _process(dt):
 	elapsed+=dt
+	# Orthographic zoom changes camera size, never its 40-unit orbit radius.
+	var cam=get_viewport().get_camera_3d()
+	var strength=harbor.night*(1.-smoothstep(10.,17.,cam.size)) if cam else 0.
 	for p in ports:
 		var lights=ports[p][2]
-		lights.visible=harbor.night>.01 and game.visible[0][p]>0
+		lights.visible=strength>.01 and game.visible[0][p]>0 and cam.is_position_in_frustum(lights.global_position)
 		if not game.visible[0][p]: continue
-		if lights.visible: lights.light_energy=harbor.night*(1.48+.064*sin(p+elapsed*5.2))
+		if lights.visible: lights.light_energy=strength*(1.72+.064*sin(p+elapsed*5.2))
 		ports[p][1].rotation.x=.118*sin(elapsed*2.7+p)+.03*sin(elapsed*6.6)
 	for id in active.keys():
 		var s=active[id]

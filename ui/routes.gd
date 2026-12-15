@@ -115,7 +115,9 @@ func charter_action(key):
 	if key.begins_with("freight"):
 		charter_kind=int(key.right(1))
 	elif key.begins_with("portAt"):
+		var keep=charter_kind
 		select_port(int(key.substr(6)))
+		charter_kind=keep
 	elif key in ["destNext","destBack"]:
 		select_port(posmod(charter_index+(1 if key=="destNext" else -1),charters.size()))
 	elif key=="sign":
@@ -215,6 +217,38 @@ func guild_panel(x,y,w,h):
 	bar(x+12,y+105,w-24,float(mine)/maxi(3,best),shade)
 	hit(r,"info",tr2("全场最高 %d。至少 3 点且独占第一，首都每回合获益。\n同分则席位空缺。声望来自往返该商会的商约。","Highest favor %d. Lead alone with 3+ for a capital bonus.\nA tie leaves the chair vacant. Complete guild contracts.")%best)
 
+# Keep the same cargo when jumping between bids. Use a cross product so
+# exact ties are stable, including net gold when the agency discount applies.
+func other_bid(c,x,y):
+	var best=-1
+	var rate=0
+	var turns=1
+	var offer
+	for i in charters.size():
+		if i==charter_index: continue
+		var alt=charters[i]
+		var q=Freight.quote(game,c,alt,charter_kind)
+		var value=0
+		for item in q.gain: value+=item
+		if charter_kind==0: value-=q.cost
+		var span=Freight.duration(alt)
+		if best<0 or value*turns>rate*span:
+			best=i
+			rate=value
+			turns=span
+			offer=q
+	if best<0: return
+	var rect=Rect2(x,y,415,77)
+	var alt=charters[best]
+	var over=rect.has_point(mouse)
+	plane(rect,TEAL if over else SHADE,GOLD if over else LINE,true)
+	icon("raise",rect.end-Vector2(29,38),21,GOLD)
+	var ht=tr2("同货比较  ·  ","Compare  ·  ")+charter_name(alt)
+	text_at(x+18,y+24,352,ht,18,IVORY,0,true)
+	var amount=manifest_text(offer.gain) if charter_kind else tr2("净得 %d 金","Net %d gold")%rate
+	text_at(x+18,y+53,362,tr2("往返 %d 回合    ","%d turns    ")%turns+amount,16,SEA)
+	hit(rect,"portAt"+str(best),tr2("按每回合收益比较其余目的地，金币扣除运费。\n匠作与游学分别合计两种产出。点击保留货类并换线。","Best other destination for this cargo per turn.\nNet gold or sum of both yields. Click to compare."))
+
 func charter_panel():
 	var c=origin()
 	var x=size.x-457.
@@ -231,6 +265,7 @@ func charter_panel():
 	text_at(102,y+26,340,tr2("第 %d 回合   ·   通商海图","Turn %d   ·   Trade atlas")%game.turn,22,IVORY,0,true)
 	text_at(102,y+53,365,tr2("已履约 %d 次    本城最远 %d 格","%d journeys completed    Reach %d tiles")%[s.trips,Freight.in_range(game,c)],16,SEA)
 	hit(strip,"info",tr2("只走已探索的地块。45 科技开放远洋。\n履约前四次各增加 1 格，驿使加 3 格，灯塔港加 4 格。","Only charted tiles. 45 science opens the ocean.\nFirst four returns add 1 each. Couriers +3, Beacon port +4."))
+	if not busy and charters.size()>1 and x>935.: other_bid(c,x-438.,y+1)
 	if not s.delivery.is_empty():
 		var rec=s.delivery
 		var logline=tr2("上次返乡   第 %d 回合   ·   ","Last return   Turn %d   ·   ")%rec.turn
