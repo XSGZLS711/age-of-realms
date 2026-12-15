@@ -3,7 +3,11 @@ const RIBBONS=["tech","theater","gates","civic","flag","trophy"]
 const COLORS=[Color("#72d5f1"),Color("#d4acf1"),Color("#ff9b7d"),Color("#ebe398"),Color("#84debb"),GOLD]
 var track_id=0
 var tree_x=0.
-var tree_z=1.
+# Layout uses full age columns. Keep fractional movement in tree_x to
+# accumulate small trackpad gestures without leaving half-hidden buttons.
+const ATLAS_WIDTH=1170.
+var tree_columns=5
+var zoom_remainder=0.
 var tree_drag=false
 var tree_last=Vector2.ZERO
 var tree_box=Rect2()
@@ -32,14 +36,27 @@ func panel():
 			else: scoreboard()
 		_: super.panel()
 
-func zoom_tree(scale_by,focus):
-	var old=tree_z
-	tree_z=clampf(tree_z*scale_by,.77,1.36)
-	tree_x=(tree_x+focus)*tree_z/old-focus
-	clamp_tree()
+func tree_step():
+	return ATLAS_WIDTH/tree_columns
+
+func first_age():
+	return clampi(roundi(tree_x/tree_step()),0,8-tree_columns)
 
 func clamp_tree():
-	tree_x=clampf(tree_x,0.,maxf(0.,8.*206.*tree_z-tree_box.size.x))
+	tree_x=clampf(tree_x,0.,(8-tree_columns)*tree_step())
+
+func set_columns(count,focus):
+	count=clampi(count,4,8)
+	if count==tree_columns: return
+	focus=clampf(focus,0.,ATLAS_WIDTH-1.)
+	var old_age=first_age()+floori(focus/tree_step())
+	tree_columns=count
+	tree_x=(old_age-floori(focus/tree_step()))*tree_step()
+	clamp_tree()
+
+func scroll_tree(ages):
+	tree_x=(first_age()+ages)*tree_step()
+	clamp_tree()
 
 func tree_event(e):
 	if overlays!="paths":
@@ -52,18 +69,22 @@ func tree_event(e):
 			clamp_tree()
 		tree_last=e.position
 		return true
-	if e is InputEventMagnifyGesture:
-		zoom_tree(e.factor,e.position.x-tree_box.position.x)
+	if e is InputEventMagnifyGesture and tree_box.has_point(e.position):
+		zoom_remainder+=log(maxf(e.factor,.01))
+		if absf(zoom_remainder)>=.13:
+			set_columns(tree_columns-signi(roundi(zoom_remainder*100.)),e.position.x-tree_box.position.x)
+			zoom_remainder=0.
 		return true
-	if e is InputEventPanGesture:
+	if e is InputEventPanGesture and tree_box.has_point(e.position):
 		tree_x+=e.delta.x*42.+e.delta.y*19.
 		clamp_tree()
 		return true
 	if e is InputEventMouseButton:
 		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and tree_box.has_point(e.position):
-			zoom_tree(1.1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else .909,e.position.x-tree_box.position.x)
+			set_columns(tree_columns+(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1),e.position.x-tree_box.position.x)
 			return true
 		if e.button_index==MOUSE_BUTTON_LEFT:
+			if tree_drag and not e.pressed: scroll_tree(0)
 			tree_drag=e.pressed and tree_box.has_point(e.position)
 			tree_last=e.position
 	return false
@@ -71,7 +92,9 @@ func tree_event(e):
 func open_tree(t):
 	track_id=t
 	var tr=game.states[0].tracks[t]
-	tree_x=maxf(0.,(tr.queue[0]/3-1)*206.*tree_z) if tr.queue.size() else 0.
+	zoom_remainder=0.
+	tree_x=(tr.queue[0]/3-1)*tree_step() if tr.queue.size() else 0.
+	clamp_tree()
 	show_panel("paths")
 
 func ribbon(x,y,w,h,n,tr):
@@ -91,7 +114,7 @@ func ribbon(x,y,w,h,n,tr):
 	var caption=Game.Paths.BRANCHES[index][n][lang]
 	var benefit=Game.Paths.benefit(index,n,lang)
 	var badge=tr2("已习得","Learned") if learned else "%d / %d"%[points,cost]
-	if planned and not learned: badge=str(tr.queue.find(n)+1)+"   ·   "+badge
+	if planned and not learned: badge=str(tr.queue.find(n)+1)+"  ·  "+badge if w>145 else str(tr.queue.find(n)+1)+" · "+badge.replace(" ","")
 	text_at(x+13,y+22,w-24,caption,20,IVORY,0,true)
 	text_at(x+13,y+47,w-24,benefit,16,tint)
 	text_at(x+13,y+h-21,w-27,badge,14,outline if planned or learned else MUTED,2)
@@ -112,34 +135,38 @@ func paths_panel():
 		button(Rect2(p.x+i*163,p.y,153,42),"paths"+str(i),[["科技树","Science"],["制度树","Civics"]][i][lang],SIGNS[i+3],t==i)
 	button(Rect2(p.x+326,p.y,195,42),"study",tr2("里程碑与法令","Decrees"),"book")
 	text_at(p.x+542,p.y+20,344,Game.Paths.AGES[s.era][lang]+tr2("时代    ·    每回合 ","    ·    per turn ")+fmt(inc[3+t]),18,TINTS[3+t],2)
+	var first=first_age()
+	var enabled=[first>0,first+tree_columns<8,tree_columns<8,tree_columns>4]
 	for j in 4:
-		button(Rect2(p.x+943+j*57,p.y,50,42),["west","east","less","more"][j],["‹","›","−","+"][j],"",false,[tree_x>0.,tree_x<8.*206.*tree_z-1169.,tree_z>.771,tree_z<1.359][j],[["向前","Previous"],["向后","Next"],["缩小","Zoom out"],["放大","Zoom in"]][j][lang],23)
-	tree_box=Rect2(p.x,p.y+63,1170,388)
+		button(Rect2(p.x+943+j*57,p.y,50,42),["west","east","less","more"][j],["‹","›","−","+"][j],"",false,enabled[j],[["向前","Previous"],["向后","Next"],["缩小","Zoom out"],["放大","Zoom in"]][j][lang],23)
+	tree_box=Rect2(p.x,p.y+63,ATLAS_WIDTH,388)
 	plane(tree_box,Color("#071927"),LINE)
-	clamp_tree()
-	var step=206.*tree_z
-	for j in 8:
-		var x=p.x+step*j-tree_x
-		if x+step<=p.x or x>=p.x+1170: continue
+	var step=tree_step()
+	for j in range(first,first+tree_columns):
+		var x=p.x+step*(j-first)
 		var at=x+step*.5
-		var y=p.y+131
-		var col=SEA if j*3+2 in tr.done else (GOLD if j==s.era else LINE)
-		var l=maxf(p.x+2,x+1)
-		var r=minf(x+step-1,p.x+1168)
-		if r-l<2: continue
-		if j%2==0: draw_rect(Rect2(l,p.y+66,r-l,382),Color("#6584a913"))
-		if l>x+4 or r<x+step-4: continue
+		var y=p.y+128
+		var col=SEA if j*3+2 in tr.done else (GOLD if j==s.era else MUTED)
+		if j%2==0: draw_rect(Rect2(x+2,p.y+66,step-4,382),Color("#6584a913"))
 		center(at,p.y+96,step-15,Game.Paths.AGES[j][lang],21,col,true)
-		for j2 in [0,1]:
-			var row=y+197*j2
-			draw_line(Vector2(at-step*.43,row+45),Vector2(at-step*.43,y+144),col,1.6,true)
-			draw_line(Vector2(at+step*.43,row+45),Vector2(at+step*.43,y+144),col,1.6,true)
-			ribbon(x+12,row,step-24,91,j*3+j2,tr)
-		ribbon(x+20,y+99,step-40,90,j*3+2,tr)
-		if j<7 and x+step+4<p.x+1170: jewel(x+step,y+144,4,GOLD)
-	var pane=tree_box.size.x/(8*step)
-	rule(p.x,p.y+472,1170)
-	draw_rect(Rect2(p.x+tree_x*pane,p.y+470,1170*pane,5),TINTS[3+t])
+		# Top and bottom are alternative prerequisites of the middle node.
+		for branch in 2:
+			var row=y+208*branch
+			var n=j*3+branch
+			var link=SEA if n in tr.done else (GOLD if n in tr.queue else Color("#45677b"))
+			var edge_y=y+(201 if branch else 97)
+			draw_line(Vector2(at,edge_y-8),Vector2(at,edge_y+8),link,2.,true)
+			jewel(at,edge_y,3.5,link)
+			ribbon(x+11,row,step-22,90,n,tr)
+		ribbon(x+14,y+104,step-28,90,j*3+2,tr)
+		if j<first+tree_columns-1:
+			var mid=Vector2(x+step,y+149)
+			draw_line(mid-Vector2(14,0),mid+Vector2(14,0),col,1.5,true)
+			jewel(mid.x,mid.y,4,col)
+	var notch=ATLAS_WIDTH/8.
+	for j in 8:
+		var lit=j>=first and j<first+tree_columns
+		draw_rect(Rect2(p.x+j*notch,p.y+470,notch-2,5),TINTS[3+t] if lit else Color("#45677b"))
 	var y=p.y+524
 	if tr.queue.size():
 		var route=PackedStringArray()

@@ -127,7 +127,7 @@ func begin(path="",chapter=false):
 	works_page=0
 	edict_choice=game.states[0].proposal
 	track_id=0
-	tree_z=1.
+	tree_columns=5
 	tree_x=0.
 	autosave=chapter_auto if game.scenario else primary_auto
 	manualsave=chapter_slot if game.scenario else primary_manual
@@ -299,10 +299,8 @@ func order(key):
 				return
 			"foreign": open_foreign(guest)
 			"chamber","guide": show_panel(key)
-			"west","east":
-				tree_x+=(-1 if key=="west" else 1)*206.*tree_z
-				clamp_tree()
-			"more","less": zoom_tree(1.12 if key=="more" else .89,tree_box.size.x*.5)
+			"west","east": scroll_tree(-1 if key=="west" else 1)
+			"more","less": set_columns(tree_columns+(-1 if key=="more" else 1),tree_box.size.x*.5)
 			"promote":
 				if Game.Encounters.promote(game,0,selected):
 					refresh_view()
