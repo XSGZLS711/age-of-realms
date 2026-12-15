@@ -220,7 +220,7 @@ func end_turn():
 	if game.windward and game.states[0].delivery.get("turn",0)==game.turn-1:
 		var d=game.states[0].delivery
 		sound="inbound"
-		toast(tr2("商队返乡   ·   ","Caravan home   ·   ")+manifest_text(d.gain))
+		toast((tr2("商队返乡   ·   全程合计  ","Home   ·   Trip total  ") if game.passage else tr2("商队返乡   ·   ","Caravan home   ·   "))+manifest_text(d.gain))
 	audio.cue(sound)
 
 func longest_run():

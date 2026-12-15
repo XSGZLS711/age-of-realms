@@ -462,7 +462,9 @@ func handbook():
 		rows[0]=["勘察与建城","开拓者按 L 比较城址，按 B 就地建城。C 安排生产，选中城市按 L 开始乡建。","Settlement","L compares sites, B settles, C queues production. L in a town opens rural works."]
 		rows[1]=["乡建与经营","有市民工作才有收益。累计 5 回合后可转为科研或外销。U 查看各城，Y 看产出。","Rural work","Staff a site for 5 turns to specialize. U lists towns. Y shows tile yields."]
 		rows[2]=["研究与见闻","按 T 悬停带菱形的知识卡，查看加速条件。转向其他分支不会丢失进度。","Field notes","T shows both trees. Hover a diamond card for its task. Switching keeps progress."]
-	if game.windward:
+	if game.passage:
+		rows.insert(3,["商路与领席","按 J 签约，每回合入账。去程在本土和无主陆地铺路。声望独占第一且至少 3 点可获领席。","Trade","J opens trade. Earn each turn and pave land. Lead a guild alone with 3+ favor."])
+	elif game.windward:
 		rows.insert(3,["商路与领席","按 J 签约，依抵达需求选货，返乡入账。商会声望至少 3 点且独占第一可获领席。","Trade","J signs routes. Match demand, return for payment. Lead a guild alone with 3+ favor."])
 	for i in rows.size():
 		var y=p.y+15+i*(44 if game.windward else 49)

@@ -31,7 +31,7 @@ func run(hud):
 	await press("start")
 	await ready_world()
 	var g=view.game
-	assert(g.windward and g.fairs.size()>0)
+	assert(g.windward and g.passage and g.fairs.size()>0)
 	await press("found")
 	var id=view.selected
 	var c=g.cities[id]
@@ -43,6 +43,8 @@ func run(hud):
 	var quay=view.itinerary().p
 	assert(g.a.biome[quay]==1)
 	await press("freight2")
+	var offer=g.Convoy.quote(g,c,view.itinerary(),2)
+	assert(view.preview_due(view.itinerary(),offer)==[0,0,0,1,0])
 	await shot("TradeAtlas")
 	await clip(1,88)
 	await press("portAt1")
@@ -89,6 +91,9 @@ func run(hud):
 			await get_tree().process_frame
 			await press("trade")
 			assert(view.itinerary().p==quay and view.underway())
+			assert(g.Convoy.accrued(view.itinerary(),3)==[0,0,0,4,1])
+			assert(g.Districts.ledger(g,c).rows[4]==[0,0,0,0,1])
+			assert(g.memory[0].road[view.itinerary().path[1]]==1)
 			await shot("Return")
 			await clip(5,73)
 			await press("follow")

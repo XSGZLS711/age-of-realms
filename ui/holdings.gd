@@ -203,9 +203,9 @@ func land_symbols():
 		elif Land.border(game,c,i):
 			key="claim"
 			color=GOLD
-		elif Land.can_pave(game,c,i) or game.roads[i]==1:
+		elif Land.can_pave(game,c,i) or game.memory[0].road[i] in [1,Land.PUBLIC]:
 			key="route"
-			color=SEA if game.roads[i] else IVORY
+			color=SEA if game.memory[0].road[i] else IVORY
 		if key=="": continue
 		var mark=Districts.code(c,i)
 		if game.fields and taken and not mark:

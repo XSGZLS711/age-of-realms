@@ -230,7 +230,7 @@ func menu():
 		if i==2 and chapter_latest: hint=tr2("继续河口诸城剧本","Resume Estuary")
 		button(Rect2(x-151,y+250+i*61,302,48),["new","scenario","latest","load","prefs","quit"][i],names[i],["flag","light","arrow","book","work","close"][i],i==0,enabled,hint,20)
 	button(Rect2(size.x-168,44,122,39),"lang",tr2("English","简体中文"))
-	text_at(52,size.y-50,340,str(ProjectSettings.get_setting("application/config/version"))+"    /    "+tr2("万里商帆","Windward"),15,MUTED)
+	text_at(52,size.y-50,340,str(ProjectSettings.get_setting("application/config/version"))+"    /    "+tr2("驿路长歌","Passage"),15,MUTED)
 	text_at(size.x-490,size.y-50,434,tr2("曦港   ·   澄湾盟","DAWNHAVEN    /    TIDE LEAGUE"),16,IVORY,2,true)
 
 func new_world():

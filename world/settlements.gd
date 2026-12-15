@@ -397,7 +397,8 @@ func infrastructure():
 	for p in a.n:
 		if not known[p]: continue
 		for q in a.near[p]:
-			if q<p or known[q]!=known[p] or links.has(Vector2i(p,q)): continue
+			if q<p or not known[q] or links.has(Vector2i(p,q)): continue
+			if known[q]!=known[p] and not game.passage: continue
 			var route=Model.new()
 			route.strip(terrain,p,q)
 			links[Vector2i(p,q)]=install(route)

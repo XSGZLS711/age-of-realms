@@ -122,7 +122,7 @@ func charter_action(key):
 		select_port(posmod(charter_index+(1 if key=="destNext" else -1),charters.size()))
 	elif key=="sign":
 		if not Freight.depart(game,0,c.id,r.p,charter_kind):
-			toast(tr2("无法签约，请重新探查目的地并核对通行权","Cannot sign. Check recent surveys and open borders."))
+			toast(tr2("无法签约，请核对目的地与外交状态","Check the destination and diplomatic status.") if game.passage else tr2("无法签约，请重新探查目的地并核对通行权","Cannot sign. Check recent surveys and open borders."))
 			return
 		leave_routes()
 		refresh_view()
@@ -134,7 +134,7 @@ func charter_pin(p,label,tint,glyph,high=false):
 	var at=stage.cam.unproject_position(stage.land.anchor(p)+Vector3.UP*(1.1 if high else .91))
 	var w=clampf(font.get_string_size(label,0,-1,18).x+71.,130.,248.)
 	var x=clampf(at.x-w*.5,18.,size.x-484.-w)
-	var y=clampf(at.y-53.,104.,size.y-206.)
+	var y=clampf(at.y-53.,(size.y-754.)*.5+88.,size.y-206.)
 	var r=Rect2(x,y,w,41.)
 	draw_line(Vector2(x+w*.5,y+41),at,tint,1.8,true)
 	plane(r,NAVY,tint)
@@ -155,13 +155,19 @@ func draw_way(r,emphasis):
 			draw_line(u,v,Color("#24190e9e"),6. if emphasis else 4.,true)
 			draw_line(u,v,col,3. if emphasis else 2.,true)
 		if i<pts.size()-1 and i in r.leg:
-			draw_circle(b,5.,NAVY,true,-1,true)
-			draw_circle(b,3.,col,true,-1,true)
+			var paved=game.passage and game.memory[0].road[r.path[i]]!=0
+			draw_circle(b,8. if paved else 5.,NAVY,true,-1,true)
+			if paved: jewel(b.x,b.y,6.,SEA)
+			else: draw_circle(b,3.,col,true,-1,true)
 	if not emphasis: return
 	var reverse=underway() and r.step>=Freight.duration(r)/2
 	var n=pts.size()-1
 	var t=fmod(time*1.3,n)
-	if reverse: t=clampf(n-t,.0,n-.00001)
+	if game.passage and underway():
+		var at=Freight.offset(r)
+		var phase=fmod(time*1.3,1.)
+		t=clampf(at+(-phase if reverse else phase),0.,n-.00001)
+	elif reverse: t=clampf(n-t,.0,n-.00001)
 	var tip=pts[int(t)].lerp(pts[int(t)+1],t-int(t))
 	draw_circle(tip,10.,Color("#fdd27a55"),true,-1,true)
 	draw_circle(tip,4.5,IVORY,true,-1,true)
@@ -249,6 +255,29 @@ func other_bid(c,x,y):
 	text_at(x+18,y+53,362,tr2("往返 %d 回合    ","%d turns    ")%turns+amount,16,SEA)
 	hit(rect,"portAt"+str(best),tr2("按每回合收益比较其余目的地，金币扣除运费。\n匠作与游学分别合计两种产出。点击保留货类并换线。","Best other destination for this cargo per turn.\nNet gold or sum of both yields. Click to compare."))
 
+func preview_due(r,q):
+	var preview={"leg":r.leg,"step":0,"kind":charter_kind,"gain":q.gain}
+	return Freight.installment(preview)
+
+func waybill(x,y,r):
+	var step=r.step
+	var length=Freight.duration(r)
+	var rows=[Freight.installment(r),Freight.accrued(r,step),r.gain]
+	var titles=[tr2("本回合入账","Due this turn"),tr2("已入账","Received"),tr2("全程合计","Total")]
+	var hints=[tr2("结束本回合时计入出发城，已含在城市产出预计中。","Credited to the origin at turn end. Included in its forecast."),tr2("撤回后保留已入账的产出和已修道路，不退运费。","Keep income and roads already earned. The fee is not refunded."),tr2("全程分期计入，不会在返乡时重复发放。","Paid over the trip. No second payout on return.")]
+	var icons=[Freight.SIGNS[r.kind],"town","route"]
+	text_at(x,y+391,224,Freight.GOODS[r.kind][lang]+tr2("   ·   沿途账本","   ·   Ledger"),18,GOLD,0,true)
+	text_at(x+206,y+391,184,tr2("已走 %d / %d 格","%d / %d steps")%[step,length],16,SEA,2)
+	for j in 3:
+		var rect=Rect2(x,y+412+j*58,390,51)
+		var tint=SEA if j==0 else (IVORY if j==1 else GOLD)
+		plane(rect,TEAL if not j else SHADE,tint if not j else LINE)
+		icon(icons[j],rect.position+Vector2(24,26),21,tint)
+		text_at(x+44,rect.position.y+25,127,titles[j],17,tint)
+		var amount=manifest_text(rows[j])
+		text_at(x+173,rect.position.y+25,201,amount if amount else tr2("尚未入账","Pending"),17,tint,2)
+		hit(rect,"info",hints[j])
+
 func charter_panel():
 	var c=origin()
 	var x=size.x-457.
@@ -262,21 +291,20 @@ func charter_panel():
 	var strip=Rect2(23,y+1,minf(w,466.),77)
 	plane(strip,SHADE,LINE,true)
 	crest(Vector2(64,y+39),21,"sail",SEA)
-	text_at(102,y+26,340,tr2("第 %d 回合   ·   通商海图","Turn %d   ·   Trade atlas")%game.turn,22,IVORY,0,true)
-	text_at(102,y+53,365,tr2("已履约 %d 次    本城最远 %d 格","%d journeys completed    Reach %d tiles")%[s.trips,Freight.in_range(game,c)],16,SEA)
+	var title=tr2("第 %d 回合   ·   通商海图","Turn %d   ·   Trade atlas")%game.turn
+	var subtitle=tr2("已履约 %d 次    本城最远 %d 格","%d journeys completed    Reach %d tiles")%[s.trips,Freight.in_range(game,c)]
+	if not s.delivery.is_empty() and not busy:
+		title=tr2("第 %d 回合   ·   履约 %d 次   ·   最远 %d 格","Turn %d    ·    %d trips    ·    Reach %d")%[game.turn,s.trips,Freight.in_range(game,c)]
+		subtitle=tr2("上次全程   第 %d 回合   ·   ","Last total   T%d   ·   ")%s.delivery.turn+manifest_text(s.delivery.gain)
+	text_at(102,y+26,360,title,22,IVORY,0,true)
+	text_at(102,y+53,365,subtitle,16,SEA)
 	hit(strip,"info",tr2("只走已探索的地块。45 科技开放远洋。\n履约前四次各增加 1 格，驿使加 3 格，灯塔港加 4 格。","Only charted tiles. 45 science opens the ocean.\nFirst four returns add 1 each. Couriers +3, Beacon port +4."))
 	if not busy and charters.size()>1 and x>935.: other_bid(c,x-438.,y+1)
-	if not s.delivery.is_empty():
-		var rec=s.delivery
-		var logline=tr2("上次返乡   第 %d 回合   ·   ","Last return   Turn %d   ·   ")%rec.turn
-		var bill=Rect2(23,y+95,436,39)
-		plane(bill,SHADE,LINE)
-		center(bill.get_center().x,bill.get_center().y,419,logline+manifest_text(rec.gain),16,IVORY)
 	for h in 3: guild_panel(22+h*(w-2)/3.,size.y-140,(w-2)/3.-10,h)
 	plane(Rect2(x,y,434,754),NAVY,GOLD,true)
 	x+=22
 	crest(Vector2(x+22,y+45),20,"route",GOLD)
-	text_at(x+57,y+42,216,tr2("万里商帆","Windward"),29,IVORY,0,true)
+	text_at(x+57,y+42,216,tr2("驿路长歌","Passage") if game.passage else tr2("万里商帆","Windward"),29,IVORY,0,true)
 	icon("gold",Vector2(x+266,y+44),22,TINTS[2])
 	text_at(x+280,y+44,66,str(s.gold),18,TINTS[2])
 	button(Rect2(x+350,y+23,40,39),"routeClose","","close",false,true,tr2("返回原视角  J / Esc","Restore camera   J / Esc"))
@@ -290,7 +318,7 @@ func charter_panel():
 	button(Rect2(x+347,y+126,43,42),"originNext","","raise",false,harbors.size()>1,tr2("下一座城市","Next town"))
 	if charters.is_empty():
 		center(x+195,y+292,390,tr2("尚未发现可达的集市","No reachable market"),22,IVORY,true)
-		center(x+195,y+342,384,tr2("派探索队寻找集市，或与已探明的邻城开放边境。","Explore a market or open borders with a known town."),16,SEA)
+		center(x+195,y+342,384,tr2("探索沿途地块，寻找集市或和平往来的城市。","Explore routes to markets or towns at peace.") if game.passage else tr2("派探索队寻找集市，或与已探明的邻城开放边境。","Explore a market or open borders with a known town."),16,SEA)
 		return
 	var r=itinerary()
 	var length=Freight.duration(r)
@@ -312,10 +340,14 @@ func charter_panel():
 	icon("flag",Vector2(x+25,y+305),19,SEA)
 	text_at(x+46,y+304,333,tr2("第 %d 回合抵达    ·    当期需求  %s","Arrive T%d    ·    Demand  %s")%[reach,Freight.GOODS[q.market][lang]],17,IVORY)
 	text_at(x+17,y+337,357,tr2("第 %d 回合末返乡    ·    还需 %d 回合","Return end of T%d    ·    %d turns left")%[due,turns],17,SEA)
-	hit(contract,"info",tr2("按抵达时的需求结算，每 6 回合轮换。签约锁定报价。\n道路或灯塔港可缩短行程，闭关或城主更替将中止商约。","Demand changes every 6 turns. Signing locks the quote.\nRoads or a port shorten trips. Hostile borders end a charter."))
+	hit(contract,"info",tr2("每回合一格。去程在己方及无主陆地铺路，青色菱形标记道路。\n按抵达时的需求锁价。与对方交战或城市易主会中断商约。","One tile a turn. Teal diamonds mark roads on the route.\nOutbound travel paves home and neutral land. War or capture cancels trade.") if game.passage else tr2("按抵达时的需求结算，每 6 回合轮换。签约锁定报价。\n道路或灯塔港可缩短行程，闭关或城主更替将中止商约。","Demand changes every 6 turns. Signing locks the quote.\nRoads or a port shorten trips. Hostile borders end a charter."))
 	if busy: bar(x+10,y+356,370,float(r.step)/length,SEA)
-	text_at(x,y+391,377,tr2("货类与返乡收入","Cargo and gross return"),18,GOLD,0,true)
-	for k in 3:
+	if game.passage and busy: waybill(x,y,r)
+	elif game.passage:
+		text_at(x,y+391,137,tr2("全程合计","Trip totals"),18,GOLD,0,true)
+		text_at(x+128,y+391,262,tr2("首回合  ","First turn  ")+manifest_text(preview_due(r,q)),16,SEA,2)
+	else: text_at(x,y+391,377,tr2("货类与返乡收入","Cargo and gross return"),18,GOLD,0,true)
+	for k in (0 if game.passage and busy else 3):
 		var box=Rect2(x,y+412+k*58,390,51)
 		var chosen=k==charter_kind
 		var enabled=not busy or chosen
@@ -336,10 +368,10 @@ func charter_panel():
 	if charter_kind==0: balance+=tr2("    ·    净得 %d 金","    ·    Net %d gold")%(q.gain[2]-q.cost)
 	center(x+195,y+644,380,balance,18,IVORY)
 	if busy:
-		button(Rect2(x,y+672,176,57),"recall",tr2("确认撤回","Confirm") if confirm_recall else tr2("撤回","Recall"),"",false,true,tr2("撤回无收益，运费不退。再次点击确认。","Forfeit proceeds and fee. Press twice to confirm."))
+		button(Rect2(x,y+672,176,57),"recall",tr2("确认撤回","Confirm") if confirm_recall else tr2("撤回","Recall"),"",false,true,tr2("保留已入账收益与道路，放弃余款及履约奖励，运费不退。再按一次确认。","Keep income and roads. Lose future payments and bonuses. No refund. Press again.") if game.passage else tr2("撤回无收益，运费不退。再次点击确认。","Forfeit proceeds and fee. Press twice to confirm."))
 		button(Rect2(x+187,y+672,203,57),"follow",tr2("定位商队","Locate"),"eye",true,true,tr2("回到地图并定位商队","Return to the convoy on the map"))
 	else:
 		var msg=tr2("签订商约   ·   启程","Sign and depart")
 		if s.gold<q.cost: msg=tr2("国库不足","Insufficient funds")
 		if current>=seats: msg=tr2("商队已全部派出","All caravans in use")
-		button(Rect2(x,y+672,390,57),"sign",msg,"sail",true,current<seats and s.gold>=q.cost,tr2("即刻扣除运费。返乡时收入计入出发城市。","Pay the fee now. Income goes to the origin on return."),20)
+		button(Rect2(x,y+672,390,57),"sign",msg,"sail",true,current<seats and s.gold>=q.cost,tr2("即刻扣除运费。每回合收入计入出发城，返乡时结算声望或外交奖励。","Pay the fee now. Earn each turn. Favor or trust is awarded on return.") if game.passage else tr2("即刻扣除运费。返乡时收入计入出发城市。","Pay the fee now. Income goes to the origin on return."),20)
