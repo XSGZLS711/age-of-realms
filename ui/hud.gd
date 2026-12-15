@@ -175,6 +175,8 @@ func banner():
 
 func message(e):
 	match e[1]:
+		"wonder": return tr2("奇观落成  ","Built  ")+game.LABELS[e[2]][lang]
+		"outbuilt": return game.LABELS[e[2]][lang]+tr2("落选，产能保留"," lost. Work kept")
 		"discovery": return tr2("完成  ","Learned  ")+Game.Paths.BRANCHES[e[3]][e[2]][lang]
 		"era": return tr2("进入","Entered ")+Game.Paths.AGES[e[2]][lang]+tr2("时代"," age")
 		"council": return tr2("主席   ","Chair   ")+(game.faction(e[2])[lang] if e[2]>=0 else tr2("空缺","Vacant"))
@@ -211,9 +213,9 @@ func field_info(i):
 	var site=game.memory[0].area[i]
 	if site:
 		name_str+="  ·  "+game.LABELS[abs(site)][lang]
-		s=tr2("施工用地","Under construction") if site<0 else tr2("已建成区域","Completed district")
+		s=tr2("施工用地","Under construction") if site<0 else (tr2("世界奇观","World wonder") if site in Wonders.IDS else tr2("已建成区域","Completed district"))
 		if site>0 and game.visible[0][i]:
-			var axis=Districts.AXIS[site-7]
+			var axis=Districts.axis(site)
 			var gain=Districts.output(game,game.cities[tid],site,i)
 			s+="   ·   "+[["粮","Food"],["产","Work"],["金","Gold"],["科技","Science"],["文化","Culture"]][axis][lang]+fmt(gain[axis])
 	if game.memory[0].road[i]: owner+=tr2(" · 道路"," · Road")

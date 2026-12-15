@@ -70,6 +70,7 @@ func _process(dt):
 func choose(id,travel=true):
 	var ob=game.units.get(id,game.cities.get(id,{}))
 	if ob.is_empty() or ob.owner!=0: return
+	if studio: studio.park()
 	managing=false
 	blueprint=-1
 	preview_target=-1
@@ -105,6 +106,7 @@ func begin(path="",chapter=false):
 				toast(tr2("无法读取该存档","Could not open this save"))
 				return
 			recovered=true
+	blueprint=-1
 	show_panel("")
 	progress=0.
 	page="loading"
@@ -189,6 +191,14 @@ func end_turn():
 		audio.cue("win" if game.won() else "loss")
 		return
 	var sound="turn"
+	for entry in game.events:
+		if entry[0]!=game.turn-1: break
+		if entry[1]=="outbuilt":
+			toast(message(entry))
+			break
+		if entry[1]=="wonder" and entry[3]==0:
+			toast(message(entry))
+			break
 	for e in game.events:
 		if e[0]!=game.turn-1: break
 		if e[1]=="build": sound="city"
@@ -226,7 +236,7 @@ func locate(k):
 	for pos in Districts.sites(game,c,k):
 		var delta=Districts.preview(game,c,k,pos)
 		candidates[pos]=delta
-		var score=delta.delta[Districts.AXIS[k-7]]*12
+		var score=delta.delta[Districts.axis(k)]*12
 		for v in delta.delta: score+=v
 		if score>best:
 			best=score
@@ -240,6 +250,7 @@ func locate(k):
 	show_panel("")
 
 func stop_planning():
+	if studio: studio.park()
 	blueprint=-1
 	managing=false
 	candidates.clear()
@@ -256,6 +267,40 @@ func order(key):
 		format_id=int(key.right(1))
 		return
 	if page=="play" and game.saga:
+		if key=="gallery" or key=="museum":
+			museum_from_city=key=="gallery"
+			if museum_from_city and game.cities.has(selected):
+				var c=game.cities[selected]
+				for k in Wonders.IDS:
+					if c.areas.has(k) or Game.Districts.sites(game,c,k).size():
+						monument=k
+						break
+			show_panel("wonders")
+			return
+		if key.begins_with("exhibit"):
+			monument=int(key.substr(7))
+			if studio: studio.show_work(monument)
+			return
+		if key=="spin":
+			if studio: studio.spinning=not studio.spinning
+			return
+		if key=="wonder_back":
+			show_panel("production" if museum_from_city else "")
+			return
+		if key=="wonder_focus":
+			var holder=Wonders.winner(game,monument)
+			if not holder.is_empty() and game.memory[0].area[holder.areas[monument]]==monument:
+				show_panel("")
+				if holder.owner==0: choose(holder.id,false)
+				stage.look(holder.areas[monument])
+				stage.zoom=4.6
+			return
+		if key=="wonder_tech":
+			var req=Wonders.NEED[monument-19]
+			if req[0]>=0 and Game.Paths.set_route(game.states[0],req[0],req[1]):
+				audio.cue("learn")
+				toast(tr2("已规划研究路线","Research route planned"))
+			return
 		if key.begins_with("paths"):
 			open_tree(int(key.right(1)))
 			return
@@ -329,8 +374,9 @@ func order(key):
 			if not game.plan_area(0,selected,blueprint,parcel): return
 			audio.cue("city")
 			refresh_view()
+		var return_book=key=="abort" and blueprint in Wonders.IDS
 		stop_planning()
-		show_panel("production")
+		show_panel("wonders" if return_book else "production")
 		return
 	if key.begins_with("up") or key.begins_with("down"):
 		game.reorder(0,selected,int(key.right(1)),-1 if key.begins_with("up") else 1)
@@ -490,6 +536,9 @@ func key_input(e):
 		return
 	if e.keycode==KEY_ESCAPE:
 		if overlays=="finish": return
+		if overlays=="wonders":
+			order("wonder_back")
+			return
 		if overlays!="": show_panel("")
 		elif blueprint>=7 and page=="play": order("abort")
 		elif managing and page=="play": managing=false
@@ -523,6 +572,8 @@ func key_input(e):
 		KEY_H: order("home")
 		KEY_Q: stage.yaw-=PI/3.
 		KEY_E: stage.yaw+=PI/3.
+		KEY_O:
+			if Wonders.enabled(game) and not managing: order("gallery" if game.cities.has(selected) else "museum")
 		KEY_M:
 			if game.saga: order("foreign")
 		KEY_T:

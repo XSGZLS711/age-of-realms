@@ -15,7 +15,7 @@ func capture(label,resolution):
 		if frame>=2 and get_viewport().get_texture().get_size()==Vector2(resolution): break
 	var image=get_viewport().get_texture().get_image()
 	assert(image.get_size()==resolution,"Unexpected drawable size at "+label)
-	var root=ProjectSettings.globalize_path("res://").path_join("../work/v4/")
+	var root=ProjectSettings.globalize_path("res://").path_join("../work/v5/")
 	DirAccess.make_dir_recursive_absolute(root)
 	assert(image.save_jpg(root+label+".jpg",.944)==OK)
 	print("CAPTURE ",label," ",image.get_size()," lang ",view.lang)
@@ -124,6 +124,31 @@ func run(hud):
 	await press("add13")
 	assert(c.queue==[0,12,13])
 	await shot("Council")
+	await press("gallery")
+	assert(view.overlays=="wonders" and view.monument==19)
+	await shot("Wonders")
+	if not headless:
+		await press("spin")
+		assert(not view.studio.spinning)
+		await press("spin")
+	for k in range(20,25):
+		await press("exhibit"+str(k))
+		assert(view.monument==k)
+		await shot("Model"+str(k))
+	await press("exhibit19")
+	await press("district19")
+	assert(view.blueprint==19 and view.candidates.has(view.parcel))
+	await shot("Placement")
+	await press("abort")
+	assert(view.overlays=="wonders" and not view.managing)
+	await press("district19")
+	var plot=view.parcel
+	await press("plot"+str(plot))
+	await press("reserve")
+	assert(c.areas.get(19,-1)==plot and c.queue==[0,12,13,19])
+	for j in [3,2,1]: await press("up"+str(j))
+	assert(c.queue[0]==19 and g.price(c)==0)
+	print("PASS wonder catalog, all six models, abort, reserve and queue order")
 	await press("close")
 	await press("guide")
 	await shot("Guide")
@@ -149,6 +174,13 @@ func run(hud):
 			view.stage.tilt=39.
 			await shot("Dawn")
 			await sample_frames("Early HUD")
+		if g.turn==30 and 19 in c.built:
+			view.choose(id)
+			await press("production")
+			await press("gallery")
+			await press("wonder_focus")
+			assert(view.overlays=="")
+			await shot("Spring")
 		if g.turn==32:
 			await press("paths0")
 			await inspect_atlas()
@@ -196,6 +228,14 @@ func run(hud):
 		await idle()
 		if g.turn%10==0: print("TURN ",g.turn," cities ",g.cities.size()," age ",g.states[0].era)
 	assert(g.ending>=0 and view.overlays=="finish")
+	var finished=[]
+	for town in g.cities.values():
+		for k in town.built:
+			if k in g.Wonders.IDS:
+				assert(k not in finished)
+				finished.append(k)
+				assert(view.stage.models.wards.has(town.areas[k]) or not g.seen[0][town.areas[k]] or not g.visible[0][town.areas[k]])
+	print("WONDERS completed ",finished," player first site ",c.built.has(19))
 	await shot("Verdict")
 	if not g.states[0].fallen:
 		await press("continue")

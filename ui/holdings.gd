@@ -1,5 +1,40 @@
 extends "res://ui/skin.gd"
 const Game=preload("res://core/realm.gd")
+const Wonders=Game.Wonders
+const Studio=preload("res://world/turntable.gd")
+var monument=19
+var studio
+var museum_from_city=false
+
+func badge_for(k):
+	return Wonders.SIGNS[k-19] if k in Wonders.IDS else EMBLEMS[k-7]
+
+func show_panel(id):
+	super.show_panel(id)
+	var showing=id=="wonders" or (id=="" and blueprint in Wonders.IDS and page=="play")
+	if not showing:
+		if studio: studio.park()
+		return
+	if DisplayServer.get_name()=="headless": return
+	if studio==null:
+		studio=Studio.new()
+		add_child(studio)
+	studio.show_work(monument if id=="wonders" else blueprint)
+
+func exhibit(r):
+	plane(r,Color("#122f40"),LINE)
+	relief(r.grow(-1),Color("#061423d9"))
+	var m=r.get_center()
+	var v=r.size.y
+	for j in 8:
+		draw_circle(m,v*(.455-.038*j),Color("#60cec80c"),true,-1,true)
+	for j in 3:
+		draw_arc(m,v*(.411+.021*j),.0,TAU,80,Color("#ecce822d"),1.,true)
+	for j in 24:
+		var rad=Vector2.from_angle(TAU*j/24.)
+		draw_line(m+rad*v*.453,m+rad*v*(.473 if j%3==0 else .488),Color("#ebc77c8a"),1.25,true)
+	if studio: draw_texture_rect(studio.get_texture(),r,false)
+
 const Stage=preload("res://world/stage.gd")
 const CRESTS=[Color("#105371"),Color("#9e412c"),Color("#316441"),Color("#af742b")]
 const PROJECTS=[["粮食 +2，住房 +3","Food +2, housing +3"],["每回合生产力 +3","Production +3 per turn"],["每回合金币 +4","Gold +4 per turn"],["每回合科技 +4","Science +4 per turn"],["探索未知区域，基础移动力 4","Reveal new lands, base movement 4"],["建立新城，完成时消耗 1 人口","Found a town, costs one citizen on completion"],["每回合文化 +3","Culture +3 per turn"]]
@@ -166,7 +201,7 @@ func land_symbols():
 		if key=="": continue
 		var mark=Districts.code(c,i)
 		if mark:
-			key=EMBLEMS[abs(mark)-7]
+			key=badge_for(abs(mark))
 			color=IVORY if mark>0 else GOLD
 		var r=18. if taken else 14.
 		var hot=i==parcel or i==hover or pos.distance_to(mouse)<r
@@ -246,8 +281,7 @@ var blueprint=-1
 var candidates={}
 
 func draw_lots():
-	var idx=blueprint-7
-	var axis=Districts.AXIS[idx]
+	var axis=Districts.axis(blueprint)
 	for p in candidates:
 		var pos=stage.cam.unproject_position(stage.land.anchor(p))
 		var r=Rect2(pos.x-41,pos.y-21,82,42)
@@ -255,7 +289,7 @@ func draw_lots():
 		marque(p,GOLD if hot else Color(SEA,.86),3.3 if hot else 1.6,.91)
 		var preview_row=candidates[p]
 		plane(r,Color("#935930") if parcel==p else NAVY,GOLD if hot else SEA)
-		crest(pos-Vector2(22,0),17,EMBLEMS[idx],IVORY if hot else TINTS[axis])
+		crest(pos-Vector2(22,0),17,badge_for(blueprint),IVORY if hot else TINTS[axis])
 		center(pos.x+16,pos.y,46,fmt(preview_row.delta[axis]),18,IVORY if hot else TINTS[axis])
 		hit(r,"plot"+str(p),tr2("建成后城市净变化，含市民调配","Net change including reassigned workers"))
 
@@ -269,12 +303,14 @@ func plan_panel():
 	hit(box,"panel")
 	x+=20
 	var j=blueprint-7
-	var axis=Districts.AXIS[j]
-	vignette(j+1,Rect2(x,y+19,328,171),.41)
+	var axis=Districts.axis(blueprint)
+	var wonder=blueprint in Wonders.IDS
+	if wonder: exhibit(Rect2(x,y+19,328,171))
+	else: vignette(j+1,Rect2(x,y+19,328,171),.41)
 	relief(Rect2(x,y+68,328,122),Color("#02121dfc"))
 	text_at(x+19,y+159,232,Game.LABELS[blueprint][lang],27,IVORY,0,true)
-	crest(Vector2(x+285,y+156),23,EMBLEMS[j],GOLD)
-	text_at(x,y+217,328,Districts.RULE[j][lang],16,TINTS[axis])
+	crest(Vector2(x+285,y+156),23,badge_for(blueprint),GOLD)
+	text_at(x,y+217,328,Wonders.RULES[blueprint-19][lang] if wonder else Districts.RULE[j][lang],16,TINTS[axis])
 	divider(x,y+246,327)
 	var valid=candidates.has(parcel)
 	if valid:
@@ -289,7 +325,7 @@ func plan_panel():
 		for row in 4:
 			var yy=y+355+row*33
 			if row%2: draw_rect(Rect2(x,yy-15,328,30),Color("#ffffff0d"))
-			var label=[["原地块","Raw tile"],["施工净变","On order"],["区域产出","District"],["完工净变","Net change"]][row][lang]
+			var label=[["原地块","Raw tile"],["施工净变","On order"],["区域产出","Site"],["完工净变","Net change"]][row][lang]
 			text_at(x+6,yy,91,label,16,GOLD if row==3 else MUTED)
 			for i in 5:
 				var v=rows[row][i]
@@ -300,4 +336,4 @@ func plan_panel():
 		center(x+164,y+338,327,tr2("请选择地图上标记的地块","Select a marked tile on the map"),19,GOLD)
 		center(x+164,y+383,327,tr2("数字为该项资源的净变化","Numbers show the net yield change"),16,MUTED)
 	button(Rect2(x,y+556,328,47),"reserve",tr2("确认选址   ·   加入队列","Confirm site and queue"),"work",true,valid,tr2("选址后市民离开这块土地，取消项目可恢复","Workers leave the site until the order is cancelled"))
-	button(Rect2(x,y+610,328,36),"abort",tr2("返回市政厅   Esc","Back to council   Esc"))
+	button(Rect2(x,y+610,328,36),"abort",tr2("返回奇观图鉴   Esc","Back to wonders   Esc") if wonder else tr2("返回市政厅   Esc","Back to council   Esc"))

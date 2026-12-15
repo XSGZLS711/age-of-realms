@@ -29,6 +29,8 @@ func production():
 		draw_line(Vector2(x+offset,y+112),Vector2(x+offset,y+h-33),Color("#5f553c"),1.)
 		jewel(x+offset,y+112,3)
 	city_ledger(c,x+32,y+114,report)
+	if Wonders.enabled(game):
+		button(Rect2(x+166,y+73,175,35),"gallery",tr2("世界奇观","Wonders"),"trophy",false,true,tr2("查看六座奇观并选择建造地点","Inspect six wonders and select a building site"),16)
 	area_catalog(c,x+412,y+114)
 	workshop(c,x+833,y+114,report.net[1])
 
@@ -65,7 +67,7 @@ func city_ledger(c,x,y,report):
 
 func area_catalog(c,x,y):
 	text_at(x,y+13,234,tr2("规划城区","Districts"),24,GOLD,0,true)
-	text_at(x+212,y+14,157,tr2("用地  %d / %d","Sites  %d / %d")%[c.areas.size(),Districts.capacity(c)],17,SEA,2)
+	text_at(x+212,y+14,157,tr2("用地  %d / %d","Sites  %d / %d")%[Districts.used(c),Districts.capacity(c)],17,SEA,2)
 	for j in 5:
 		var k=j+7
 		var sites=Districts.sites(game,c,k)
@@ -95,7 +97,7 @@ func area_catalog(c,x,y):
 				msg=tr2("已建成   ·   ","Built   ·   ")+fmt(gains[axis])
 			elif c.queue.has(k): msg=tr2("已预留地块","Reserved")
 			elif c.queue.size()>=5: msg=tr2("生产队列已满","Queue full")
-			elif c.areas.size()>=Districts.capacity(c): msg=tr2("需要更多人口","Grow to unlock sites")
+			elif Districts.used(c)>=Districts.capacity(c): msg=tr2("需要更多人口","Grow to unlock sites")
 			elif k==9: msg=tr2("需近岸浅海","Coastal shoals required")
 		icon(SIGNS[axis],Vector2(xx+9,v+75),18,tint)
 		text_at(xx+25,v+75,199,msg,15,tint if ok or c.built.has(k) else MUTED)
@@ -145,7 +147,7 @@ func workshop(c,x,y,rate):
 			button(Rect2(x+229+j*40,v,33,29),["up","down","remove"][j]+str(i),"",["raise","lower","close"][j],false,[i>0,i<c.queue.size()-1,true][j],[["提前建造","Move earlier"],["延后建造","Move later"],["移除并保留产能，释放用地","Remove, retain work and free the plot"]][j][lang])
 	var fee=game.price(c)
 	if not c.queue.is_empty():
-		if c.queue[0] in [16,17]:
+		if c.queue[0] in [16,17] or c.queue[0] in Wonders.IDS:
 			center(x+173,y+598,342,tr2("世界计划只接受本城生产力","World projects require local work"),16,MUTED)
 			return
 		button(Rect2(x,y+576,345,44),"rush",tr2("立即完成   ·   %d 金币","Complete now   ·   %d gold")%fee,"gold",true,fee>0 and game.states[0].gold>=fee,tr2("每点剩余生产力消耗 4 金币","Pay 4 gold per missing work"))

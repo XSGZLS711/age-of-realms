@@ -7,7 +7,7 @@ const NEED=[[-1,-1],[1,2],[0,5],[0,8],[1,11],[0,14]]
 const AXIS=[0,4,3,2,1,3]
 const SIGNS=["mill","theater","sky","sail","town","tech"]
 const RULES=[
-	["河畔或草原平原，邻河增粮","River or grassland. Rivers add food"],
+	["河畔、草原或平原，邻河增粮","River, meadow or prairie"],
 	["紧邻城心，每个相邻区域增加文化","By center. Districts add culture"],
 	["靠近林地或山岭，每处增加科技","Near woods or ridges for science"],
 	["近岸浅海，鱼群和商路增加金币","Shoals. Fish and trade add gold"],
