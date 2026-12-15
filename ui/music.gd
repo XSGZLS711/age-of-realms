@@ -93,3 +93,10 @@ func _exit_tree():
 	quiet()
 	score.stop()
 	sfx.stop()
+
+func chime(index):
+	if not enabled or DisplayServer.get_name()=="headless": return
+	var name_key="dedication"+str(index)
+	if not library.has(name_key):
+		library[name_key]=preload("res://ui/chimes.gd").render(index)
+	cue(name_key)

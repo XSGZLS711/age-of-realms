@@ -36,7 +36,8 @@ func _draw():
 	match page:
 		"menu": menu()
 		"setup": new_world()
-		"play": hud()
+		"play":
+			if overlays!="dedication": hud()
 		"loading":
 			cover()
 			var pos=size*Vector2(.235,.5)
@@ -61,6 +62,7 @@ func _process(dt):
 			if d.length_squared()>0: stage.pan(d*stage.zoom*dt*.85)
 			stage.tilt=clampf(stage.tilt+(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_F)))*dt*40.,32.,78.)
 			hover=stage.pick(mouse) if under(mouse)[1]=="" and not dragging else -1
+		if overlays=="dedication": pilot_flight(dt)
 		stage.update_cam(dt)
 		audio.listen(game,stage,dt)
 	var h=under(mouse)
@@ -198,14 +200,12 @@ func end_turn():
 		audio.cue("win" if game.won() else "loss")
 		return
 	var sound="turn"
+	var completed=-1
 	for entry in game.events:
 		if entry[0]!=game.turn-1: break
-		if entry[1]=="outbuilt":
-			toast(message(entry))
-			break
-		if entry[1]=="wonder" and entry[3]==0:
-			toast(message(entry))
-			break
+		if entry[1]=="outbuilt": toast(message(entry))
+		if entry[1]=="wonder" and entry[3]==0: completed=entry[2]
+	if completed>=0 and visit_work(completed,true): return
 	for e in game.events:
 		if e[0]!=game.turn-1: break
 		if e[1]=="build": sound="city"
@@ -265,6 +265,13 @@ func stop_planning():
 
 func order(key):
 	if moving or page=="loading": return
+	if overlays=="dedication":
+		if key=="stay_flight":
+			var town=flight_city.id
+			leave_flight(true)
+			choose(town,false)
+		elif key=="end_flight": leave_flight()
+		return
 	last_motion=time
 	if key!="seed": editing=false
 	if key.begins_with("people"):
@@ -321,6 +328,9 @@ func order(key):
 			return
 		if key=="wonder_back":
 			show_panel("production" if museum_from_city else "")
+			return
+		if key=="wonder_tour":
+			visit_work(monument,false)
 			return
 		if key=="wonder_focus":
 			var holder=Wonders.winner(game,monument)
@@ -567,6 +577,9 @@ func order(key):
 			stage.look(clampi(int(rel.y*a.h),0,a.h-1)*a.w+clampi(int(rel.x*a.w),0,a.w-1))
 
 func key_input(e):
+	if overlays=="dedication":
+		if e.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: leave_flight()
+		return
 	if e.keycode==KEY_F10 and page=="play" and overlays=="":
 		landscape=not landscape
 		hits.clear()

@@ -2,6 +2,13 @@ extends SceneTree
 const Game=preload("res://core/realm.gd")
 const Kit=preload("res://world/greatworks.gd")
 func _init():
+	var sounds=[]
+	for i in 6:
+		var music=preload("res://ui/chimes.gd").render(i)
+		assert(music.get_length()==3. and music.data.size()==132300)
+		assert(music.data not in sounds and music.data.count(0)<music.data.size()/2)
+		sounds.append(music.data)
+	print("PASS six distinctive dedication cues at 22050 Hz")
 	var game=Game.new()
 	game.start({"seed":8135,"width":60,"height":40,"style":1,"climate":1,"wealth":1,"players":2})
 	var surface=preload("res://world/surface.gd").new()

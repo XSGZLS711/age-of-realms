@@ -129,7 +129,7 @@ func panel():
 				rule(p.x,p.y+49+i*47,530)
 
 func tooltip():
-	if flash_end>time:
+	if flash_end>time and overlays!="dedication":
 		var r=Rect2(size.x*.5-230,86,460,48)
 		plane(r,NAVY,GOLD)
 		center(r.get_center().x,r.get_center().y,431,flash,18)

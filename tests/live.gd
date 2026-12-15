@@ -25,9 +25,13 @@ func shot(label):
 	if not headless:
 		await capture(label,NORMAL)
 		if label not in ["English","Skyline48","Night48","Skyline67","Night67"]:
-			view.order("lang")
+			# Cinematic input is locked to skip/stay, so set the QA locale
+			# on the viewport directly rather than sending a blocked command.
+			var original=view.lang
+			view.lang=1
 			await capture(label+"Wide",WIDE)
-			view.order("lang")
+			assert(view.lang==1)
+			view.lang=original
 			get_window().size=NORMAL
 			await get_tree().process_frame
 			await get_tree().process_frame
@@ -168,6 +172,7 @@ func run(hud):
 	await press("foreign")
 	await shot("Horizon")
 	await press("close")
+	var celebrated=false
 	for iter in 120:
 		if g.results.size(): break
 		if g.turn==10:
@@ -188,6 +193,20 @@ func run(hud):
 			await sample_frames("Early HUD")
 		if g.turn==30 and 19 in c.built:
 			view.choose(id)
+			await press("production")
+			await press("gallery")
+			var data=g.snapshot().duplicate(true)
+			var pose=[view.stage.target,view.stage.yaw,view.stage.zoom,view.stage.tilt,view.stage.grid]
+			await press("wonder_tour")
+			assert(view.overlays=="dedication" and view.monument==19)
+			view.pilot_flight(3.6)
+			await shot("Tour")
+			await press("end_flight")
+			assert(view.overlays=="wonders" and view.flight_pose.is_empty())
+			assert(data==g.snapshot() and pose==[view.stage.target,view.stage.yaw,view.stage.zoom,view.stage.tilt,view.stage.grid])
+			await press("wonder_tour")
+			await press("stay_flight")
+			assert(view.overlays=="" and view.selected==id and view.stage.zoom==5.2)
 			await press("production")
 			await press("gallery")
 			await press("wonder_focus")
@@ -268,7 +287,17 @@ func run(hud):
 		g.automate(0)
 		view.order("turn")
 		await idle()
+		if view.overlays=="dedication":
+			if view.monument==19:
+				celebrated=true
+				view.pilot_flight(2.8)
+				await shot("Dedication")
+				await press("end_flight")
+			else: view.pilot_flight(8.)
+			assert(view.overlays=="" and view.flight_pose.is_empty())
 		if g.turn%10==0: print("TURN ",g.turn," cities ",g.cities.size()," age ",g.states[0].era)
+	assert(celebrated)
+	print("PASS in-world dedication, replay, skip, unchanged camera, grid and simulation")
 	assert(g.ending>=0 and view.overlays=="finish")
 	var finished=[]
 	for town in g.cities.values():

@@ -1,4 +1,4 @@
-extends "res://ui/registry.gd"
+extends "res://ui/dedication.gd"
 const RIBBONS=["tech","theater","gates","civic","flag","trophy"]
 const COLORS=[Color("#72d5f1"),Color("#d4acf1"),Color("#ff9b7d"),Color("#ebe398"),Color("#84debb"),GOLD]
 var track_id=0
@@ -23,6 +23,7 @@ func panel():
 		"paths": paths_panel()
 		"wonders": wonder_book()
 		"cities": city_book()
+		"dedication": dedication()
 		"foreign": foreign_panel()
 		"chamber": chamber()
 		"contest": contest()

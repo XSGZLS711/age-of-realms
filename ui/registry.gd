@@ -65,7 +65,9 @@ func wonder_book():
 	var req=Wonders.NEED[i]
 	if not holder.is_empty():
 		var known=game.memory[0].area[holder.areas[k]]==k
-		button(Rect2(x,y+478,678,51),"wonder_focus",tr2("定位奇观","Show on map") if known else tr2("尚未发现所在地","Location uncharted"),"map",known,known,tr2("将镜头移至已发现的奇观","Focus on an explored wonder"))
+		var can_tour=holder.owner==0 and known and game.visible[0][holder.areas[k]]
+		if can_tour: button(Rect2(x+343,y+478,335,51),"wonder_tour",tr2("环视奇观","Take a tour"),"eye",true,true,tr2("环绕已建成的奇观，按 Esc 返回","Orbit this site. Esc to return."))
+		button(Rect2(x,y+478,328 if can_tour else 678,51),"wonder_focus",tr2("定位奇观","Show on map") if known else tr2("尚未发现所在地","Location uncharted"),"map",known and not can_tour,known,tr2("将镜头移至已发现的奇观","Focus on an explored wonder"))
 	elif req[0]>=0 and req[1] not in game.states[0].tracks[req[0]].done:
 		var tr=game.states[0].tracks[req[0]]
 		var ready=not tr.queue.is_empty() and tr.queue[-1]==req[1]
