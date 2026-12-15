@@ -1,5 +1,5 @@
 extends Node3D
-const Model=preload("res://world/architecture.gd")
+const Model=preload("res://world/greatworks.gd")
 var terrain
 var game
 var meshes=[]
@@ -233,7 +233,7 @@ func raise_ward(p,kind,owner):
 	var kit=Model.new()
 	kit.rng.seed=p*32+41
 	if kind>0:
-		clear_site(p,origin,1.09 if kind in [7,8,10,11] else .85)
+		clear_site(p,origin,1.09 if kind in [7,8,10,11] or kind>=19 else .85)
 	var root=Node3D.new()
 	add_child(root)
 	root.position=origin
@@ -279,6 +279,7 @@ func raise_ward(p,kind,owner):
 			plume.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(plume)
 		11: kit.theater()
+		19,20,21,22,23,24: kit.draw_work(kind,PAINT[owner])
 		_: kit.stakes(PAINT[owner])
 	if kind in [8,10,11]:
 		for j in 6:
@@ -286,7 +287,7 @@ func raise_ward(p,kind,owner):
 			var loc=terrain.point(Vector2(origin.x+r.x,origin.z+r.z))
 			if loc.y>.02: kit.cypress(loc-origin,.58+.25*sin(j))
 	mount(root,kit,Vector3.ZERO)
-	if kind==9:
+	if kind in [9,22]:
 		var pier=Model.new()
 		var to=game.a.pos[p]
 		var nearest=INF
@@ -316,7 +317,7 @@ func raise_ward(p,kind,owner):
 				last=pt
 			if v.y>.095 and j>7: break
 		if pier.verts.size(): install(pier)
-	if kind>0 and kind!=9:
+	if kind>0 and kind not in [9,22]:
 		var a=game.a
 		var town=game.cities[game.memory[0].town[p]]
 		var v=a.pos[p]

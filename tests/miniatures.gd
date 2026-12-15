@@ -1,6 +1,6 @@
 extends SceneTree
 const Game=preload("res://core/realm.gd")
-const Kit=preload("res://world/landmarks.gd")
+const Kit=preload("res://world/greatworks.gd")
 func _init():
 	var game=Game.new()
 	game.start({"seed":8135,"width":60,"height":40,"style":1,"climate":1,"wealth":1,"players":2})
@@ -8,9 +8,10 @@ func _init():
 	var node=Node3D.new()
 	await surface.generate(game,node)
 	var names=["boat","bridge","croft","town","forest","mill","wheel","academy","orrery","beacon","theater","foundry","works","palace","mule","scout"]
-	for key in names:
+	for key in names+Game.Wonders.IDS:
 		var model=Kit.new()
 		match key:
+			19,20,21,22,23,24: model.draw_work(key,Color("#287890"))
 			"boat": model.skiff(Color("#155274"))
 			"bridge": model.strip(surface,862,861)
 			"croft": model.field_plot(surface,920)
@@ -35,5 +36,5 @@ func _init():
 			assert(model.verts[i].is_finite() and model.normals[i].is_finite())
 		print(key," mesh triangles ",model.verts.size()/3)
 	node.free()
-	print("PASS vessel, road crossing, crops, tower, forest, palace and district geometry")
+	print("PASS vessel, road crossing, crops, tower, forest, palace and district geometry plus six world wonders")
 	quit()
