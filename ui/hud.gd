@@ -111,7 +111,7 @@ func banner():
 	rule(0,59,size.x,Color("#82653a"))
 	rule(0,62,size.x,GOLD)
 	rose(Vector2(39,31),45)
-	text_at(76,31,142,game.faction(0)[lang],23,GOLD,0,true)
+	text_at(72,31,122,game.faction(0)[lang],23,GOLD,0,true)
 	var s=game.states[0]
 	var titles=[["净粮食","Net food"],["生产力","Production"],["金币","Gold"],["科技","Science"],["文化","Culture"]]
 	var amounts=["","",str(s.gold),str(s.science),str(s.culture)]
@@ -140,12 +140,14 @@ func banner():
 			var t=s.tracks[i]
 			var current=t.queue[0] if t.queue.size() else -1
 			var caption=Game.Paths.BRANCHES[i][current][lang] if current>=0 else tr2("全部完成","Complete")
-			text_at(83,y+23,112,caption,17)
+			text_at(83,y+20,162,caption,17)
 			var total=Game.Paths.price(i,current) if current>=0 else 1
 			var work=t.spent.get(current,0) if current>=0 else 1
-			text_at(194,y+23,53,str(work)+"/"+str(total),14,TINTS[3+i],2)
-			bar(84,y+42,157,float(work)/total,TINTS[3+i])
-			hit(r,"paths"+str(i),tr2("点击规划研究路线  T","Plan a research route   T"))
+			var count="%d/%d"%[work,total] if current>=0 else "100%"
+			var width=maxf(48.,font.get_string_size(count,0,-1,14).x+4.)
+			text_at(246-width,y+45,width,count,14,TINTS[3+i],2)
+			bar(84,y+43,151-width,float(work)/total,TINTS[3+i])
+			hit(r,"paths"+str(i),caption+"   "+count+"\n"+tr2("点击规划研究路线  T","Plan a research route   T"))
 			continue
 		text_at(83,y+23,112,[game.DISC,game.CIV][i][level][lang],17)
 		var note=tr2("积累","Ongoing")
@@ -319,7 +321,7 @@ func hud():
 	var count=0
 	for u in game.units.values():
 		if u.owner==0 and u.ap and not u.wait and u.route.is_empty(): count+=1
-	if count: button(Rect2(x,y-49,235,36),"pending",tr2("%d 支队伍可行动","%d parties ready")%count,"flag")
+	if count: button(Rect2(x,y-49,235,36),"pending",tr2("%d 支队伍可行动","%d party ready" if count==1 else "%d parties ready")%count,"flag")
 	button(Rect2(x,y,235,78),"turn",tr2("下一回合","End turn"),"arrow",true,true,tr2("结算资源并自动存档   Enter","Resolve and autosave   Enter"),25)
 	var top=y-74 if count else y-29
 	plane(Rect2(x+24,top-17,187,34),SHADE,LINE)

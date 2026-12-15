@@ -297,12 +297,12 @@ func chamber():
 func standings():
 	var final=overlays=="finish"
 	var done=not game.results.is_empty()
-	var caption=tr2("胜利进度","Paths to victory")
+	var caption=tr2("终局记录","Final results") if done else tr2("胜利进度","Paths to victory")
 	if final: caption=tr2("胜利","Victory") if game.won() else tr2("旅途终章","Journey’s end")
 	var p=dialog(caption,1190,782,not final)
 	var ranking=range(game.states.size())
 	ranking.sort_custom(func(a,b):return (game.results[a]>game.results[b]) if done else (game.points(a)>game.points(b)))
-	var champion=game.winners[0] if done else 0
+	var champion=game.winners[0] if done and not game.winners.is_empty() else 0
 	if done and game.won(): champion=0
 	var k=game.states[champion].people
 	var col=game.ending if done else 5
@@ -314,7 +314,9 @@ func standings():
 	var note=tr2("终局   ·   第 %d 回合","Final   ·   Turn %d")%game.final_turn if done else tr2("第 %d 回合结束时计分","Score limit   ·   %d")%game.limit
 	text_at(x+164,y+71,268,goal if done else Book.LEADERS[k][lang],20,GOLD)
 	text_at(x+164,y+112,269,note,16,MUTED)
-	if done: text_at(x+164,y+148,276,tr2("共同胜者 %d","Winners %d")%game.winners.size(),15,SEA)
+	if done:
+		var note_winner=tr2("共同胜者 %d","Winners %d")%game.winners.size() if game.winners.size()>1 else Book.LEADERS[k][lang]
+		text_at(x+164,y+148,260,note_winner,15,SEA)
 	for n in ranking.size():
 		var side=ranking[n]
 		var state=game.states[side]
@@ -322,7 +324,7 @@ func standings():
 		var line=y+210+n*42
 		if n%2==0: draw_rect(Rect2(x,line-19,421,38),Color("#92c9e509"))
 		var name_text=game.faction(side)[lang] if known else tr2("尚未接触","Unmet")
-		if state.fallen: name_text+=tr2("  ·  失城","  ·  Fallen")
+		if state.fallen and not game.continued: name_text+=tr2("  ·  失城","  ·  Fallen")
 		if side in game.winners: icon("trophy",Vector2(x+16,line),19)
 		else: center(x+16,line,32,n+1,16,MUTED)
 		text_at(x+41,line,249,name_text,17,GOLD if side==0 else IVORY)
@@ -401,7 +403,7 @@ func handbook():
 		["建城与扩张","选择开拓者按 B 建城。按 C 排队生产，L 分配市民、购地和铺路。","Settlement","B founds a city. C queues jobs. L manages workers, land and roads."],
 		["时代与法令","点击左上研究卡片规划双树，点击法令搭配政策。45 科技可横渡远洋。","Discovery","Plan a branch in either tree. Decrees add policies. 45 science opens oceans."],
 		["特色项目","市政厅的进阶页可建特色设施、编队和圣庭。工业时代注意单城供电。","Projects","Open Special in Council for cohorts, shrines and landmarks. Watch local power."],
-		["外交","按 D 平移，按 M 前往使馆。第 30 回合末各方接触。赠礼可提高好感。","Diplomacy","M opens embassies. Gifts build trust. All envoys meet at the end of turn 30."],
+		["外交","按 M 前往使馆。赠礼可提高好感。第 30 回合末各方建立联系。","Diplomacy","M opens embassies. Gifts build trust. All envoys meet at the end of turn 30."],
 		["交锋","在使馆宣战。选中己方编队并点击相邻目标，先预判，再确认。待命可恢复。","Encounters","Declare at an embassy. Choose a cohort, select a neighbor to preview. Rest to heal."],
 		["信仰","圣庭与 60 信仰可以立教。议会中可在本国传教，开放边境可向邻国传教。","Faith","Found with a sanctuary and 60 faith. Spread at home, or abroad with open borders."],
 		["会议","在议会投入影响力，得票最高者获得席位。首届在第 36 回合末举行。","Congress","Bid influence to chair a session. First meeting closes at the end of turn 36."],

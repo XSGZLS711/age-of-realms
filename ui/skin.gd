@@ -43,6 +43,7 @@ var mini=Rect2()
 var curtain=0.
 var layer_time=0.
 var testing=false
+var clipped_labels={}
 
 func prepare():
 	for i in 8: thrones.append(load("res://assets/art/envoy%d.webp"%i))
@@ -63,7 +64,13 @@ func text_at(x,y,w,content,pt=18,tint=IVORY,align=0,serif=false):
 	var face=title_font if serif else font
 	var s=str(content)
 	var px=int(pt)
-	while px>12 and face.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>w: px-=1
+	while px>12 and face.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>w-1: px-=1
+	# Record any overflow even when the minimum readable font has been reached.
+	if testing and px==12 and face.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>w:
+		var key="%s / %s / %s / %s"%[page,overlays,lang,s]
+		if not clipped_labels.has(key):
+			clipped_labels[key]=w
+			print("LABEL OVERFLOW ",key," width ",w)
 	var baseline=y+(face.get_ascent(px)-face.get_descent(px))*.5
 	draw_string(face,Vector2(roundf(x),roundf(baseline)),s,align,w,px,tint)
 
@@ -208,7 +215,7 @@ func menu():
 		if i==2 and chapter_latest: hint=tr2("继续河口诸城剧本","Resume Estuary")
 		button(Rect2(x-151,y+250+i*61,302,48),["new","scenario","latest","load","prefs","quit"][i],names[i],["flag","light","arrow","book","work","close"][i],i==0,enabled,hint,20)
 	button(Rect2(size.x-168,44,122,39),"lang",tr2("English","简体中文"))
-	text_at(52,size.y-50,340,"0.4.0    /    "+tr2("百川同盟","Confluence"),15,MUTED)
+	text_at(52,size.y-50,340,str(ProjectSettings.get_setting("application/config/version"))+"    /    "+tr2("百川同盟","Confluence"),15,MUTED)
 	text_at(size.x-490,size.y-50,434,tr2("曦港   ·   澄湾盟","DAWNHAVEN    /    TIDE LEAGUE"),16,IVORY,2,true)
 
 func new_world():

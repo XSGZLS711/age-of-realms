@@ -35,7 +35,7 @@ func production():
 func city_ledger(c,x,y,report):
 	vignette(0,Rect2(x,y,330,167),.35)
 	relief(Rect2(x,y+76,330,91),Color("#05141afe"))
-	text_at(x+16,y+143,188,game.faction(c.owner)[lang],23,IVORY,0,true)
+	text_at(x+16,y+143,160,game.faction(c.owner)[lang],23,IVORY,0,true)
 	text_at(x+181,y+144,133,tr2("人口  %d / %d","Pop.  %d / %d")%[c.pop,game.housing(c)],18,IVORY,2)
 	var joy=report.joy
 	var mood_tint=SEA if joy>=45 else Color("#ff8866")
@@ -116,7 +116,7 @@ func workshop(c,x,y,rate):
 		plane(r,TEAL if hot else (Color("#162f40") if ok else Color("#0a1a25")),GOLD if hot else Color("#38505b"))
 		if pressed==key: draw_rect(r.grow(-2),Color("#0000004c"))
 		var q=r.get_center().y
-		var eta="%d    /    %d"%[game.COST[k],ceili(float(game.COST[k])/maxi(1,rate))]
+		var eta="%d / %d"%[game.COST[k],ceili(float(game.COST[k])/rate)] if rate>0 else "%d / –"%game.COST[k]
 		if c.built.has(k): eta=tr2("已建成","Built")
 		elif c.queue.has(k) and k not in [4,13]: eta=tr2("在队列中","Queued")
 		elif k==5 and c.pop<2: tip=tr2("需要至少 2 人口","Requires at least two citizens")
@@ -124,8 +124,8 @@ func workshop(c,x,y,rate):
 		icon(names[slot],Vector2(x+21,q),20,GOLD if ok else MUTED)
 		text_at(x+41,q,110,game.job(c.owner,k)[lang],17,IVORY if ok else MUTED)
 		var info=[["粮 +2  住 +3","Food 2  Beds 3"],["生产 +3","Work +3"],["金币 +4","Gold +4"],["科技 +4","Science +4"],["移动 4","Moves 4"],["人口 −1","Pop. −1"],["文化 +3","Culture +3"]] if k<7 else [["文明特色","Unique"],["对抗","Contest"],["信仰 +3","Faith +3"],["电力 +5","Power +5"],["深空航标","Signal"],["文明大典","Canon"],["防御 +10","Def. +10"]]
-		text_at(x+152,q,102,info[slot][lang],13,SEA if ok else MUTED)
-		text_at(x+259,q,73,eta,15,GOLD if ok else MUTED,2)
+		text_at(x+152,q,88,info[slot][lang],13,SEA if ok else MUTED)
+		text_at(x+245,q,87,eta,15,GOLD if ok else MUTED,2)
 		hit(r,key,tip,ok)
 	text_at(x,y+364,205,tr2("建造顺序","Build queue"),22,GOLD,0,true)
 	text_at(x+206,y+364,135,"%d  /  5"%c.queue.size(),16,SEA,2)
@@ -134,9 +134,9 @@ func workshop(c,x,y,rate):
 		var k=c.queue[i]
 		var v=y+389+i*36
 		center(x+12,v+14,23,i+1,15,LINE)
-		text_at(x+33,v+14,112,game.job(c.owner,k)[lang],16)
+		text_at(x+33,v+14,105,game.job(c.owner,k)[lang],16)
 		var amount=str(c.work)+" / " if i==0 else ""
-		text_at(x+142,v+14,72,amount+str(game.COST[k]),15,GOLD,2)
+		text_at(x+141,v+14,78,amount+str(game.COST[k]),15,GOLD,2)
 		if i==0: bar(x+31,v+27,180,float(c.work)/game.COST[k],GOLD)
 		for j in 3:
 			button(Rect2(x+229+j*40,v,33,29),["up","down","remove"][j]+str(i),"",["raise","lower","close"][j],false,[i>0,i<c.queue.size()-1,true][j],[["提前建造","Move earlier"],["延后建造","Move later"],["移除并保留产能，释放用地","Remove, retain work and free the plot"]][j][lang])
