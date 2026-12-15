@@ -64,6 +64,7 @@ func _process(dt):
 		stage.update_cam(dt)
 		audio.listen(game,stage,dt)
 	var h=under(mouse)
+	fade_buttons(dt,h[1] if h[3] else "")
 	mouse_default_cursor_shape=CURSOR_POINTING_HAND if h[3] and not h[1] in ["panel","info"] else CURSOR_ARROW
 	queue_redraw()
 
@@ -125,6 +126,12 @@ func begin(path="",chapter=false):
 	elif path=="":
 		next.start({"saga":not legacy_match,"limit":(180 if format_id==1 else 120),"scores_only":format_id==2,"nation":nation,"seed":int(seed_text),"width":[60,72][options[1]],"height":[40,48][options[1]],"style":options[0],"climate":options[3],"wealth":options[4],"players":options[2]+2})
 	game=next
+	resources=false
+	show_yields=false
+	survey_tiles.clear()
+	ledger_rows.clear()
+	ledger_page=0
+	ledger_sort=0
 	guest=-1
 	works_page=0
 	edict_choice=game.states[0].proposal
@@ -266,6 +273,34 @@ func order(key):
 	if key.begins_with("format"):
 		format_id=int(key.right(1))
 		return
+	if page=="play":
+		if key=="cities" and not managing:
+			ledger_page=0
+			census()
+			if ledger_rows.is_empty(): toast(tr2("建城后可查看城市总览","Found a city first"))
+			else: show_panel("cities")
+			return
+		if overlays=="cities" and key.begins_with("town"):
+			if key in ["townNext","townPrev"]:
+				ledger_page=clampi(ledger_page+(1 if key=="townNext" else -1),0,maxi(0,(ledger_rows.size()-1)/5))
+			elif key.begins_with("townSort"):
+				ledger_sort=int(key.right(1))
+				ledger_page=0
+				census()
+			else:
+				var id=int(key.substr(9 if key.begins_with("townFocus") else 8))
+				if not game.cities.has(id) or game.cities[id].owner!=0: return
+				if key.begins_with("townFocus"):
+					game.focus(0,id)
+					refresh_view()
+					census()
+					for j in ledger_rows.size():
+						if ledger_rows[j].id==id: ledger_page=j/5
+				else:
+					choose(id)
+					works_page=0
+					show_panel("production" if key.begins_with("townWork") else "")
+			return
 	if page=="play" and game.saga:
 		if key=="gallery" or key=="museum":
 			museum_from_city=key=="gallery"
@@ -452,7 +487,15 @@ func order(key):
 		"turn": end_turn()
 		"dusk": stage.twilight()
 		"grid": stage.toggle_grid()
-		"resources": resources=not resources
+		"resources","yields":
+			if managing: return
+			if key=="resources":
+				resources=not resources
+				show_yields=false
+			else:
+				resources=false
+				show_yields=not show_yields
+			survey()
 		"rush":
 			if game.buy(0,selected):
 				audio.cue("city")
@@ -546,6 +589,9 @@ func key_input(e):
 		elif page=="setup": order("back")
 		elif page=="play": show_panel("prefs")
 		return
+	if overlays=="cities" and e.keycode==KEY_U:
+		show_panel("")
+		return
 	if overlays!="": return
 	if editing and page=="setup":
 		if e.keycode==KEY_BACKSPACE:
@@ -569,6 +615,8 @@ func key_input(e):
 		KEY_N: order("dusk")
 		KEY_G: order("grid")
 		KEY_V: order("resources")
+		KEY_Y: order("yields")
+		KEY_U: order("cities")
 		KEY_H: order("home")
 		KEY_Q: stage.yaw-=PI/3.
 		KEY_E: stage.yaw+=PI/3.

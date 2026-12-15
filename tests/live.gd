@@ -109,6 +109,18 @@ func run(hud):
 	var g=view.game
 	assert(g.saga and g.states[0].people==4 and g.states.size()==4)
 	await shot("Landing")
+	var prior=g.snapshot().duplicate(true)
+	await press("yields")
+	assert(view.show_yields and not view.resources and not view.survey_tiles.is_empty())
+	for entry in view.survey_tiles:
+		var v=g.a.income(entry.p)
+		assert(g.seen[0][entry.p] and entry.v==[v.x,v.y,v.z])
+	await shot("Yields")
+	await press("resources")
+	assert(view.resources and not view.show_yields and view.survey_tiles.is_empty())
+	await press("resources")
+	assert(prior==g.snapshot())
+	print("PASS explored tile yields, exclusive lenses and unchanged world")
 	await press("found")
 	var id=view.selected
 	var c=g.cities[id]
@@ -182,6 +194,36 @@ func run(hud):
 			assert(view.overlays=="")
 			await shot("Spring")
 		if g.turn==32:
+			await press("cities")
+			assert(view.overlays=="cities" and view.ledger_rows.size()==g.states[0].count)
+			await press("townSort1")
+			assert(view.ledger_sort==1)
+			var last=100000
+			var total=[0,0,0,0,0]
+			for entry in view.ledger_rows:
+				assert(g.cities[entry.id].owner==0 and entry.v[1]<=last)
+				last=entry.v[1]
+				for j in 5: total[j]+=g.yields_of(g.cities[entry.id])[j]
+			assert(total==view.ledger_totals)
+			await shot("Cities")
+			if view.ledger_rows.size()>5:
+				await press("townNext")
+				assert(view.ledger_page==1)
+				await press("townPrev")
+			await press("townSort2")
+			var first=view.ledger_rows[0].id
+			var old=g.snapshot().duplicate(true)
+			for j in 4:
+				await press("townFocus"+str(first))
+				assert(view.ledger_rows[0].v==g.yields_of(g.cities[first]))
+			assert(old==g.snapshot())
+			await press("townPick"+str(first))
+			assert(view.selected==first and view.overlays=="")
+			await press("cities")
+			await press("townWork"+str(first))
+			assert(view.selected==first and view.overlays=="production")
+			await press("close")
+			print("PASS city list, private totals, ordering, focus, navigation and return to production")
 			await press("paths0")
 			await inspect_atlas()
 			await press("east")

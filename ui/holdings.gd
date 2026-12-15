@@ -49,6 +49,8 @@ var map_image
 var moving=false
 var inc=[]
 var resources=false
+var show_yields=false
+var survey_tiles=[]
 var preview_target=-1
 var preview=[]
 
@@ -121,6 +123,7 @@ func refresh_view():
 	preview_target=-1
 	stage.models.sync()
 	trace_edges()
+	survey()
 	generate_mini()
 	inc=game.totals(0)
 	trails=game.range_of(selected)
@@ -337,3 +340,84 @@ func plan_panel():
 		center(x+164,y+383,327,tr2("数字为该项资源的净变化","Numbers show the net yield change"),16,MUTED)
 	button(Rect2(x,y+556,328,47),"reserve",tr2("确认选址   ·   加入队列","Confirm site and queue"),"work",true,valid,tr2("选址后市民离开这块土地，取消项目可恢复","Workers leave the site until the order is cancelled"))
 	button(Rect2(x,y+610,328,36),"abort",tr2("返回奇观图鉴   Esc","Back to wonders   Esc") if wonder else tr2("返回市政厅   Esc","Back to council   Esc"))
+
+# Do not query the current economy of towns behind fog. An explored, empty
+# tile has a stable base yield. Completed sites require a live observation.
+func survey():
+	survey_tiles.clear()
+	if not show_yields: return
+	var m=game.memory[0]
+	for i in game.a.n:
+		if not game.seen[0][i] or m.pop[i]>0 or m.area[i]<0: continue
+		var values=[]
+		var kind=m.area[i]
+		if kind>0:
+			if not game.visible[0][i] or not game.cities.has(m.town[i]): continue
+			var c=game.cities[m.town[i]]
+			if c.owner!=0: continue
+			values=Districts.output(game,c,kind,i)
+		else:
+			var v=game.a.income(i)
+			values=[v.x,v.y,v.z]
+		var fields=[]
+		for j in values.size():
+			if values[j]>0: fields.append(j)
+		if fields.is_empty(): continue
+		survey_tiles.append({"p":i,"point":stage.land.anchor(i),"v":values,"fields":fields,"best":values.find(values.max()),"site":kind>0})
+
+func draw_survey():
+	var cam=stage.cam
+	var scale_px=size.y/cam.size
+	var frame=Rect2(Vector2(0.,63.),size-Vector2(0.,63.))
+	var hud_zones=[Rect2(10,74,262,259 if game.saga else 151),Rect2(0,size.y-235,288,235),
+		Rect2(size.x*.5-312,size.y-154,624,154),Rect2(size.x-272,size.y-206,272,206)]
+	if game.scenario or (not game.events.is_empty() and game.turn-game.events[0][0]<=3):
+		hud_zones.append(Rect2(size.x-280,79,280,170))
+	if game.saga and game.turn==Game.Congress.next_vote(game): hud_zones[0].size.y+=52
+	for u in game.units.values():
+		if not game.visible[0][u.p]: continue
+		var mark=cam.unproject_position(stage.models.party_nodes[u.id].position+Vector3.UP*.75)-Vector2(0,22)
+		if game.a.biome[u.p]<=game.a.REEF: mark.y-=maxf(20.,size.y*.28/cam.size)
+		hud_zones.append(Rect2(mark-Vector2(24,24),Vector2(48,48)))
+	var dy=clampf(scale_px*.29,5.,46.)*sin(deg_to_rad(stage.tilt))
+	var available=scale_px*1.38
+	var tight=available<54.
+	var reach=pow(cam.size*1.58+4.,2)
+	for item in survey_tiles:
+		if item.point.distance_squared_to(stage.focus)>reach: continue
+		var pos=cam.unproject_position(item.point)+Vector2(0,dy)
+		if not frame.has_point(pos): continue
+		var count=item.fields.size()
+		var compact=available<35*count+6
+		if compact: count=1
+		var width=35*count+(6 if item.v[item.best]>=10 else 0)
+		var left=roundf(pos.x-width*.5)
+		var y=roundf(pos.y)
+		var box=Rect2(left-8,y-14,width+16,28)
+		if not frame.encloses(box): continue
+		var blocked=false
+		for zone in hud_zones:
+			if box.intersects(zone):
+				blocked=true
+				break
+		if blocked: continue
+		var ink=Color("#081e2fe8")
+		var rim=GOLD if item.site else Color("#d8cfa37b")
+		if tight and item.p!=hover:
+			draw_circle(pos,10,ink,true,-1,true)
+			draw_arc(pos,10,0.,TAU,14,TINTS[item.best],1.65,true)
+			center(pos.x,pos.y,20,item.v[item.best],14,IVORY)
+			continue
+		var start=Vector2(left+6,y)
+		var end=Vector2(left+width-6,y)
+		draw_line(start,end,rim,28)
+		draw_line(start,end,ink,26)
+		for v in [start,end]:
+			draw_circle(v,14,rim,true,-1,true)
+			draw_circle(v,13,ink,true,-1,true)
+		for j in count:
+			var axis=item.best if compact else item.fields[j]
+			var x=left+j*35
+			icon(SIGNS[axis],Vector2(x+8,y),18,TINTS[axis])
+			var n=item.v[axis]
+			center(x+26,y,23,n,16,IVORY)

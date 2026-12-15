@@ -22,6 +22,7 @@ func panel():
 	match overlays:
 		"paths": paths_panel()
 		"wonders": wonder_book()
+		"cities": city_book()
 		"foreign": foreign_panel()
 		"chamber": chamber()
 		"contest": contest()
@@ -437,10 +438,13 @@ func handbook():
 		["信仰","圣庭与 60 信仰可以立教。议会中可在本国传教，开放边境可向邻国传教。","Faith","Found with a sanctuary and 60 faith. Spread at home, or abroad with open borders."],
 		["会议","在议会投入影响力，得票最高者获得席位。首届在第 36 回合末举行。","Congress","Bid influence to chair a session. First meeting closes at the end of turn 36."],
 		["胜利","奖杯显示六项进度。先完成任一路线，或在到期时领先。积分赛单独计分。","Victory","Check six objectives under the trophy. Complete one or lead at the deadline."]]
+	rows.insert(1,["城市与地块","按 U 查看各城待办和产出，点击城名定位。Y 查看地块产出，V 查看资源。","City overview","U lists towns and work. Select a name to visit it. Y shows yields, V shows resources."])
+	if Wonders.enabled(game):
+		rows.insert(3,["世界奇观","选中城市按 O 查看奇观和选址。每城限一座，竞建落选会保留生产力。","Wonders","Select a town and press O to plan a wonder. One per town. Lost races retain work."])
 	for i in rows.size():
-		var y=p.y+19+i*60
+		var y=p.y+15+i*49
 		text_at(p.x,y,152,rows[i][lang*2],19,GOLD,0,true)
 		text_at(p.x+158,y,785,rows[i][lang*2+1],18,IVORY)
-		rule(p.x,y+30,940,Color("#344e56"))
+		rule(p.x,y+24,940,Color("#344e56"))
 	button(Rect2(p.x+150,p.y+516,310,49),"help",tr2("键鼠操作","Controls"),"book")
 	button(Rect2(p.x+480,p.y+516,310,49),"close",tr2("返回地图","Back"),"arrow",true)

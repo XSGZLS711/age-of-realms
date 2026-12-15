@@ -23,6 +23,15 @@ var title_font=SystemFont.new()
 var hits=[]
 var mouse=Vector2(-1,-1)
 var pressed=""
+var highlights={}
+
+func fade_buttons(dt,key):
+	for old in highlights.keys():
+		if old==key: continue
+		highlights[old]-=dt*6.5
+		if highlights[old]<=0.: highlights.erase(old)
+	if key!="": highlights[key]=minf(1.,highlights.get(key,0.)+dt*10.)
+
 var time=0.
 var last_motion=0.
 var lang=0
@@ -152,7 +161,10 @@ func button(r,key,label,ico="",primary=false,ok=true,tip="",pt=18):
 	var hot=r.has_point(mouse) and ok
 	var base=Color("#c89b55") if primary else Color("#152c40f5")
 	if not ok: base=Color("#152330d5")
-	elif hot: base=Color("#ebc687") if primary else TEAL
+	else:
+		var amt=highlights.get(key,0.)
+		if not hot and amt>=1.: amt=0.
+		base=base.lerp(Color("#ebc687") if primary else TEAL,amt)
 	if pressed==key: base=base.darkened(.22)
 	var col=(NAVY if primary else IVORY) if ok else Color("#81909a")
 	plane(r,base,(GOLD if hot or primary else LINE) if ok else Color("#55606a"))
@@ -184,6 +196,7 @@ func toast(s):
 
 func show_panel(id):
 	overlays=id
+	highlights.clear()
 	editing=false
 	layer_time=time
 	hits.clear()

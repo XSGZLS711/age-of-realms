@@ -6,6 +6,7 @@ func on_map():
 	var occupied=[]
 	borders()
 	if managing: land_symbols()
+	elif show_yields: draw_survey()
 	if resources and not managing:
 		for i in a.n:
 			if not a.goods[i] or not game.seen[0][i]: continue
@@ -99,11 +100,13 @@ func minimap():
 		box.append(p+(v*half).rotated(-stage.rot))
 	draw_polyline(box,IVORY,1.25,true)
 	hit(mini,"jump",tr2("点击小地图移动镜头","Click to move camera"))
-	button(Rect2(24,mini.position.y-62,48,40),"grid","","grid",stage.grid,true,tr2("六角网格  G","Hex grid  G"))
-	button(Rect2(80,mini.position.y-62,48,40),"home","","town",false,true,tr2("回到首都  H","Capital  H"))
-	button(Rect2(248,mini.position.y-62,38,40),"dusk","","light",stage.night,true,tr2("晨昏切换  N","Day or night  N"))
-	button(Rect2(192,mini.position.y-62,48,40),"resources","","amber",resources,true,tr2("显示地块资源  V","Resource overlay  V"))
-	button(Rect2(136,mini.position.y-62,48,40),"rotate","","load",false,true,tr2("旋转镜头  Q / E","Rotate  Q / E"))
+	var keys=["grid","home","rotate","resources","yields","dusk"]
+	var signs=["grid","town","load","amber","food","light"]
+	var active=[stage.grid,false,false,resources,show_yields,stage.night]
+	var tips=[["六角网格  G","Hex grid  G"],["回到首都  H","Capital  H"],["旋转镜头  Q / E","Rotate  Q / E"],["地块资源  V","Resources  V"],["显示地块产出，远景显示主产出  Y","Tile yields. Dominant yield at distance  Y"],["晨昏切换  N","Day or night  N"]]
+	for j in 6:
+		var ok=not (managing and j in [3,4])
+		button(Rect2(24+j*43,mini.position.y-62,39,40),keys[j],"",signs[j],active[j] and ok,ok,tips[j][lang])
 
 func banner():
 	draw_rect(Rect2(0,0,size.x,63),Color("#102739"))
@@ -323,9 +326,18 @@ func hud():
 	var count=0
 	for u in game.units.values():
 		if u.owner==0 and u.ap and not u.wait and u.route.is_empty(): count+=1
-	if count: button(Rect2(x,y-49,235,36),"pending",tr2("%d 支队伍可行动","%d party ready" if count==1 else "%d parties ready")%count,"flag")
+	var towns=game.states[0].count if not managing else 0
+	if towns:
+		var idle=0
+		for c in game.cities.values():
+			if c.owner==0 and c.queue.is_empty(): idle+=1
+		var caption=tr2("%d 城待建","%d idle")%idle if idle else tr2("城市 U","Cities U")
+		button(Rect2(x,y-50,122 if count else 235,38),"cities",caption,"list",idle>0,true,tr2("城市总览   U","City overview   U"),16)
+	if count:
+		var caption=tr2("%d 队","%d ready")%count if towns else tr2("%d 支队伍可行动","%d ready to move")%count
+		button(Rect2(x+(129 if towns else 0),y-50,106 if towns else 235,38),"pending",caption,"flag",false,true,tr2("切换至可行动的队伍","Jump to the next active party"),16)
 	button(Rect2(x,y,235,78),"turn",tr2("下一回合","End turn"),"arrow",true,true,tr2("结算资源并自动存档   Enter","Resolve and autosave   Enter"),25)
-	var top=y-74 if count else y-29
+	var top=y-76 if count or towns else y-29
 	plane(Rect2(x+24,top-17,187,34),SHADE,LINE)
 	var turn_text=tr2("第 %d 回合","Turn %d")%game.turn
 	center(x+117,top,173,turn_text+("   /   "+str(game.limit) if not game.continued else tr2("   ·   自由","   ·   Free")),17,IVORY)
