@@ -116,7 +116,8 @@ func ribbon(x,y,w,h,n,tr):
 	var badge=tr2("已习得","Learned") if learned else "%d / %d"%[points,cost]
 	if planned and not learned: badge=str(tr.queue.find(n)+1)+"  ·  "+badge if w>145 else str(tr.queue.find(n)+1)+" · "+badge.replace(" ","")
 	text_at(x+13,y+22,w-24,caption,20,IVORY,0,true)
-	text_at(x+13,y+47,w-24,benefit,16,tint)
+	var summary=benefit.replace("Cohort strength","Strength").replace("Cohort speed","Speed") if w<145 else benefit
+	text_at(x+13,y+47,w-24,summary,16,tint)
 	text_at(x+13,y+h-21,w-27,badge,14,outline if planned or learned else MUTED,2)
 	bar(x+12,y+h-10,w-24,float(points)/cost,tint)
 	var dep=tr2("无前置","No prerequisite")

@@ -83,7 +83,10 @@ func area_catalog(c,x,y):
 		text_at(xx,v+23,148,game.job(c.owner,k)[lang],21,IVORY if ok else MUTED,0,true)
 		icon("work",Vector2(x+316,v+22),18,LINE)
 		text_at(x+330,v+22,34,game.COST[k],16,GOLD)
-		text_at(xx,v+50,234,Districts.RULE[j][lang],15,MUTED)
+		var summary=Districts.RULE[j][lang]
+		if lang==1 and k==Districts.PORT: summary="Shoals. Fish and trade add gold"
+		if lang==1 and k==Districts.STAGE: summary="Culture by city or district. +18 morale"
+		text_at(xx,v+50,234,summary,15,MUTED)
 		var msg=tr2("%d 处可选   ·   地图选址","%d sites   ·   Choose a tile")%sites.size()
 		if not ok:
 			msg=tr2("需可用地块","No eligible plot")
