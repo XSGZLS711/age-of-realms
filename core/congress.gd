@@ -139,6 +139,7 @@ static func act(g,i,j,k,cargo=0):
 			ab.open=false
 			ab.friends=false
 			ab.trust-=55
+			g.Convoy.interrupt(g)
 			g.refresh()
 		5:
 			a.gold-=24

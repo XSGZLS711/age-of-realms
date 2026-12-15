@@ -111,6 +111,7 @@ static func ledger(g,c):
 		var v=output(g,c,k,c.areas[k])
 		for i in 5: table[5][i]+=v[i]
 	if g.saga: g.Crown.bonuses(g,c,table)
+	if g.windward: g.Convoy.credit(g,c,table[4])
 	var joy=mood(g,c,staff)
 	if joy<45: table[6]=[-2,-2,0,0,0]
 	elif joy>=82: table[6]=[0,1,0,0,1]

@@ -41,6 +41,7 @@ static func conquer(g,i,c):
 	g.states[former].count-=1
 	g.states[i].count+=1
 	c.owner=i
+	g.Convoy.interrupt(g)
 	c.hp=60
 	c.loyalty=40
 	c.queue.clear()

@@ -6,7 +6,11 @@ const Districts=preload("res://core/districts.gd")
 const Estuary=preload("res://core/estuary.gd")
 const Mandates=preload("res://core/mandates.gd")
 const Wonders=preload("res://core/wonders.gd")
-const RULES=6
+const RULES=7
+const Convoy=preload("res://core/caravans.gd")
+var windward=false
+var fairs={}
+var convoys={}
 const Field=preload("res://core/fieldwork.gd")
 const Findings=preload("res://core/observations.gd")
 var fields=false
@@ -80,6 +84,8 @@ func start(opt:Dictionary):
 	a.build(opt)
 	a.config.wonders=saga and opt.get("wonders",true)
 	fields=saga and opt.get("fields",true)
+	windward=fields and opt.get("windward",true)
+	a.config.windward=windward
 	a.config.fields=fields
 	prepare_maps()
 	for side in a.starts.size():
@@ -97,6 +103,7 @@ func start(opt:Dictionary):
 				spawn(side,j,4)
 				break
 	Congress.init(self)
+	Convoy.create(self)
 	refresh()
 
 func spawn(side:int,p:int,k:int):
@@ -228,7 +235,7 @@ func move(side:int,id:int,p:int)->Array:
 	return proceed(u)
 
 func valid_site(p:int,side:int=-1):
-	if not a.walk(p) or a.biome[p]==a.MARSH or claim[p]: return false
+	if not a.walk(p) or a.biome[p]==a.MARSH or claim[p] or p in fairs: return false
 	if roads[p] and roads[p]!=side+1: return false
 	for c in cities.values():
 		if side>=0 and c.owner!=side and not visible[side][c.p]: continue
@@ -475,6 +482,8 @@ func automate(side:int):
 		for k in ([1,3,2,6,0] if states[side].people==1 else [6,0,2,1,3]):
 			if plan(side,c.id,k): break
 
+	Convoy.invest(self,side)
+
 func points(side):
 	var s=states[side]
 	var score=s.gold/5+s.science/3+s.culture/2+s.count*30
@@ -508,6 +517,7 @@ func advance():
 	for c in cities.values(): settle(c,projected[c.id])
 	if saga:
 		Wonders.resolve(self)
+		Convoy.tick(self)
 		for side in states.size(): Findings.assess(self,side)
 		Crown.settle(self,extra)
 	for u in units.values():
@@ -540,7 +550,7 @@ func won():
 	return results[0]==results.max()
 
 func snapshot():
-	return {"version":RULES,"treaties":treaties,"ballot":ballot,"edict":edict,"ending":ending,"record":record,"winners":winners,"final_turn":final_turn,"scenario":scenario,"handover_result":handover_result,"memory":memory,"roads":roads,"map":a.config,"turn":turn,"next":next_id,"states":states,"units":units,"cities":cities,"seen":seen,"events":events,"results":results,"continued":continued}
+	return {"version":RULES,"fairs":fairs,"convoys":convoys,"treaties":treaties,"ballot":ballot,"edict":edict,"ending":ending,"record":record,"winners":winners,"final_turn":final_turn,"scenario":scenario,"handover_result":handover_result,"memory":memory,"roads":roads,"map":a.config,"turn":turn,"next":next_id,"states":states,"units":units,"cities":cities,"seen":seen,"events":events,"results":results,"continued":continued}
 
 func save_game(file:String)->bool:
 	var f=FileAccess.open(file+".tmp",FileAccess.WRITE)
@@ -590,7 +600,7 @@ func restore(file:String)->bool:
 	var data=read_payload(file)
 	if data.is_empty(): return false
 	var s=bytes_to_var(data)
-	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,4,5,RULES]: return false
+	if not (s is Dictionary) or s.get("version",0) not in [1,2,3,4,5,6,RULES]: return false
 	for key in ["map","states","units","cities","turn","next","seen","events","results","continued"]:
 		if not s.has(key): return false
 	if not s.map is Dictionary or not s.map.get("width") in [60,72] or not s.map.get("height") in [40,48]: return false
@@ -602,6 +612,7 @@ func restore(file:String)->bool:
 		if not m is PackedByteArray or m.size()!=cells: return false
 	if s.version>=2 and (s.roads.size()!=cells or s.memory.size()!=s.states.size()): return false
 	if s.version>=6 and not Field.validate(s,cells): return false
+	if s.version>=7 and not Convoy.validate(s,cells): return false
 	if s.version>=4:
 		for key in ["treaties","ballot","edict","ending","record","winners","final_turn"]:
 			if not s.has(key): return false
@@ -624,6 +635,12 @@ func restore(file:String)->bool:
 	units=s.units
 	cities=s.cities
 	states=s.states
+	windward=s.version>=7 and fields and a.config.get("windward",false)
+	a.config.windward=windward
+	if s.version>=7:
+		fairs=s.fairs
+		convoys=s.convoys
+	else: Convoy.create(self)
 	for state in states:
 		if not state.has("active"): Mandates.init_state(state)
 	events=s.events

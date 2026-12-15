@@ -5,7 +5,7 @@ const EXTENT=2
 const REACH=5
 
 static func usable(g,p):
-	return p>=0 and p<g.a.n and g.a.biome[p] not in [g.a.PEAK,g.a.SEA]
+	return p>=0 and p<g.a.n and p not in g.fairs and g.a.biome[p] not in [g.a.PEAK,g.a.SEA]
 
 static func allocate(g,c,p):
 	g.claim[p]=c.id
@@ -75,7 +75,7 @@ static func expand(g,c,amount):
 		if c.owner==0: g.note("border",c.id,best)
 
 static func owned_or_free(g,side,p):
-	return g.a.walk(p) and (not g.claim[p] or g.cities[g.claim[p]].owner==side)
+	return g.a.walk(p) and p not in g.fairs and (not g.claim[p] or g.cities[g.claim[p]].owner==side)
 
 static func can_pave(g,c,p):
 	if not owned_or_free(g,c.owner,p) or g.roads[p] or g.a.distance(c.p,p)>REACH: return false
