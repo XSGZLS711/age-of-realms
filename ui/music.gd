@@ -8,12 +8,26 @@ var library={}
 var beds={}
 var amplitudes={}
 var region=""
+var suite=AudioStreamSynchronized.new()
+var strings_level=0.
+var passage_level=0.
+const PARTS=["tide","strings","passage"]
 var sample_in=0.
 const ENVIRONMENTS=["surf","grove","brook","square"]
 
 func _ready():
 	for key in ["harbor","voyage","city","walk","tap","turn","learn","win","loss"]:
 		library[key]=load("res://assets/audio/"+key+".wav")
+	# Use one audio clock. The route layer can fade in mid-bar without restarting.
+	suite.stream_count=PARTS.size()
+	for index in PARTS.size():
+		var part=load("res://assets/audio/"+PARTS[index]+".ogg").duplicate()
+		part.loop=true
+		suite.set_sync_stream(index,part)
+		suite.set_sync_stream_volume(index,0. if index==0 else -80.)
+	library["windward"]=suite
+	for key in ["outbound","inbound"]:
+		library[key]=load("res://assets/audio/"+key+".ogg")
 	for key in ENVIRONMENTS:
 		var layer=AudioStreamPlayer.new()
 		var track=load("res://assets/audio/"+key+".wav").duplicate()
@@ -42,9 +56,17 @@ func landscape(game,cell):
 	if a.biome[cell] in [a.FOREST,a.JUNGLE]: return "grove"
 	return ""
 
+func arrange(era,travelling,dt):
+	strings_level=move_toward(strings_level,clampf(.115+.119*era,0.,.95),dt*.16)
+	passage_level=move_toward(passage_level,.74 if travelling else 0.,dt*.36)
+	suite.set_sync_stream_volume(1,linear_to_db(maxf(.0001,strings_level)))
+	suite.set_sync_stream_volume(2,linear_to_db(maxf(.0001,passage_level)))
+
 func listen(game,stage,dt):
 	if not enabled or DisplayServer.get_name()=="headless": return
-	if game.saga and score.playing: ensemble.follow(game.states[0].era,score.get_playback_position())
+	if title=="windward" and score.playing:
+		arrange(game.states[0].era,game.Convoy.count(game,0)>0,dt)
+	elif game.saga and score.playing: ensemble.follow(game.states[0].era,score.get_playback_position())
 	sample_in-=dt
 	if sample_in<=0.:
 		var cell=game.a.closest(Vector2(stage.focus.x,stage.focus.z))
@@ -58,6 +80,10 @@ func listen(game,stage,dt):
 		if not amplitudes[key] and beds[key].playing: beds[key].stop()
 
 func quiet():
+	strings_level=0.
+	passage_level=0.
+	suite.set_sync_stream_volume(1,-80.)
+	suite.set_sync_stream_volume(2,-80.)
 	ensemble.stop()
 	ensemble.bar=-1
 	for key in beds:
@@ -72,6 +98,7 @@ func music(key):
 	if title==key and score.playing: return
 	title=key
 	quiet()
+	score.volume_db=-9. if key=="windward" else -12.
 	score.stream=library[key]
 	if enabled: score.play()
 

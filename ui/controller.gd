@@ -160,7 +160,7 @@ func begin(path="",chapter=false):
 	tile=-1
 	page="play"
 	curtain=1.
-	audio.music("voyage")
+	audio.music("windward" if game.windward else "voyage")
 	if game.cities.size() and game.states[0].count:
 		for c in game.cities.values():
 			if c.owner==0:
