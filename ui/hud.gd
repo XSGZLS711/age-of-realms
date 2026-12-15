@@ -1,4 +1,4 @@
-extends "res://ui/holdings.gd"
+extends "res://ui/routes.gd"
 
 func on_map():
 	var a=game.a
@@ -176,11 +176,17 @@ func banner():
 		hit(r,"chamber",tr2("信仰 %d (+%d)   影响力 %d (+%d)   电力 %d / %d\n点击前往议会   I","Faith %d (+%d)   Influence %d (+%d)   Power %d / %d\nOpen congress   I")%[s.faith,extras[0],s.voice,extras[1],extras[2],extras[3]])
 		for j in 4:
 			button(Rect2(22+j*60,291,55,39),["foreign","chamber","study","guide"][j],"",["gates","flag","book","map"][j],false,true,[["外交使馆  M","Embassies  M"],["万国会议与信仰  I","Congress and faith  I"],["法令与里程碑","Decrees"],["远航指南  F1","Guide  F1"]][j][lang])
+		if game.windward and not managing and blueprint<7 and scouting.is_empty(): trade_button()
 		if game.turn==Game.Congress.next_vote(game):
 			button(Rect2(22,340,236,39),"chamber",tr2("本回合召开会议","Congress this turn"),"flag",true)
 
 func message(e):
 	match e[1]:
+		"calling": return tr2("商队抵市，现已返程","Market reached. Returning")
+		"recall": return tr2("商约中止","Contract ended")
+		"returned": return tr2("商队返乡  ·  ","Delivered  ·  ")+Game.Convoy.GOODS[e[2]][lang]
+		"visitor": return tr2("外商来访  +6 金","Foreign trade  +6 gold")
+		"patron": return Game.Convoy.HOUSES[e[2]][lang]+(tr2("  获得领席","  Chair won") if e[3]==0 else tr2("  失去领席","  Chair lost"))
 		"wonder": return tr2("奇观落成  ","Built  ")+game.LABELS[e[2]][lang]
 		"outbuilt": return game.LABELS[e[2]][lang]+tr2("落选，产能保留"," lost. Work kept")
 		"field": return Field.NAMES[e[2]][lang]+tr2("  落成"," built")
@@ -311,6 +317,7 @@ func details():
 
 func hud():
 	on_map()
+	if game.windward and not managing and scouting.is_empty() and blueprint<7 and not (resources or show_yields): fair_marks()
 	banner()
 	minimap()
 	if blueprint>=7:

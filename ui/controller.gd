@@ -37,7 +37,7 @@ func _draw():
 		"menu": menu()
 		"setup": new_world()
 		"play":
-			if overlays!="dedication": hud()
+			if overlays not in ["dedication","routes"]: hud()
 		"loading":
 			cover()
 			var pos=size*Vector2(.235,.5)
@@ -47,7 +47,8 @@ func _draw():
 			bar(pos.x-160,pos.y+123,320,progress,SEA)
 			var step=tr2("勘定疆界","Surveying") if progress<.08 else (tr2("雕刻地貌","Sculpting terrain") if progress<.44 else (tr2("描绘海岸","Mapping coasts") if progress<.81 else tr2("栽种植被","Planting forests")))
 			center(pos.x,pos.y+157,380,step+"    "+str(roundi(progress*100.))+"%",17,MUTED)
-	if overlays!="": panel()
+	if overlays=="routes": charter_panel()
+	elif overlays!="": panel()
 	tooltip()
 	if curtain>0.: draw_rect(Rect2(Vector2.ZERO,size),Color(.02,.052,.083,curtain))
 
@@ -214,7 +215,12 @@ func end_turn():
 			field_ping(e[3],message(e))
 			sound="city"
 		if e[1]=="build": sound="city"
+		if e[1]=="returned": sound="inbound"
 		if e[1] in ["tech","civic"]: sound="learn"
+	if game.windward and game.states[0].delivery.get("turn",0)==game.turn-1:
+		var d=game.states[0].delivery
+		sound="inbound"
+		toast(tr2("商队返乡   ·   ","Caravan home   ·   ")+manifest_text(d.gain))
 	audio.cue(sound)
 
 func longest_run():
@@ -270,6 +276,17 @@ func stop_planning():
 
 func order(key):
 	if moving or page=="loading": return
+	if overlays=="routes":
+		last_motion=time
+		charter_action(key)
+		return
+	if page=="play" and overlays=="" and game.windward:
+		if key=="trade":
+			route_lens()
+			return
+		if key.begins_with("marketPin"):
+			route_lens(int(key.substr(9)))
+			return
 	if overlays=="dedication":
 		if key=="stay_flight":
 			var town=flight_city.id
@@ -625,6 +642,10 @@ func order(key):
 			stage.look(clampi(int(rel.y*a.h),0,a.h-1)*a.w+clampi(int(rel.x*a.w),0,a.w-1))
 
 func key_input(e):
+	if overlays=="routes":
+		if e.keycode in [KEY_ESCAPE,KEY_J]: leave_routes()
+		elif charters.size()>1 and e.keycode in [KEY_LEFT,KEY_RIGHT]: charter_action("destBack" if e.keycode==KEY_LEFT else "destNext")
+		return
 	if overlays=="dedication":
 		if e.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: leave_flight()
 		return
@@ -679,6 +700,8 @@ func key_input(e):
 		KEY_V: order("resources")
 		KEY_Y: order("yields")
 		KEY_U: order("cities")
+		KEY_J:
+			if game.windward: order("trade")
 		KEY_H: order("home")
 		KEY_Q: stage.yaw-=PI/3.
 		KEY_E: stage.yaw+=PI/3.

@@ -78,7 +78,7 @@ func music(key):
 func cue(key):
 	if DisplayServer.get_name()=="headless": return
 	if enabled:
-		sfx.stream=library[key]
+		sfx.stream=library.get(key,library["turn"])
 		sfx.play()
 
 func toggle():

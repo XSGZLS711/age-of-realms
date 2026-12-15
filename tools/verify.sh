@@ -23,13 +23,14 @@ run_check() {
         import) return ;;
         terrain) grep -q '^terrain ms' "$log" ;;
         play) grep -q '^PASS five built districts' "$log" && grep -q '^PASS chapter menu' "$log" || exit 1 ;;
+        windward) grep -q '^PASS charter desk' "$log" || exit 1 ;;
         live) grep -q '^PASS real controls' "$log" ;;
         *) grep -q '^PASS' "$log" ;;
     esac
     grep -E '^PASS|^terrain ms' "$log"
 }
 run_check import --import
-for suite in geography mandates migration districts rules province march regression terrain miniatures estuary compact ages wonders fields campaign endurance; do
+for suite in geography mandates migration districts rules province march regression terrain miniatures estuary compact ages wonders fields caravans campaign endurance; do
     if [ "$suite" = migration ]; then
         run_check "$suite" -s "tests/$suite.gd" --quit-after 10 -- "$@"
     else
@@ -38,4 +39,5 @@ for suite in geography mandates migration districts rules province march regress
 done
 run_check play --quit-after 3900 -- --qa
 run_check live --quit-after 4200 -- --qa --chronicle
-echo "PASS 19 suites"
+run_check windward --quit-after 1300 -- --qa --windward
+echo "PASS 21 suites"
