@@ -1,16 +1,92 @@
 extends "res://tests/play.gd"
 # Entire campaign driven by ordinary orders. Automated management uses the same
 # action rules as a rival. No additional state or free exploration is granted.
+const NORMAL=Vector2i(1280,800)
+const WIDE=Vector2i(1280,720)
+
+func capture(label,resolution):
+	var window=get_window()
+	window.size=resolution
+	view.last_motion=view.time+1.
+	# Let both the OS window and canvas stretch settle before reading pixels.
+	for frame in 12:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if frame>=2 and get_viewport().get_texture().get_size()==Vector2(resolution): break
+	var image=get_viewport().get_texture().get_image()
+	assert(image.get_size()==resolution,"Unexpected drawable size at "+label)
+	var root=ProjectSettings.globalize_path("res://").path_join("../work/v4/")
+	DirAccess.make_dir_recursive_absolute(root)
+	assert(image.save_jpg(root+label+".jpg",.944)==OK)
+	print("CAPTURE ",label," ",image.get_size()," lang ",view.lang)
+
 func shot(label):
 	await get_tree().create_timer(.45 if not headless else .01).timeout
 	if not headless:
-		view.last_motion=view.time+1.
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var root=ProjectSettings.globalize_path("res://").path_join("../work/v4/")
-		DirAccess.make_dir_recursive_absolute(root)
-		assert(get_viewport().get_texture().get_image().save_jpg(root+label+".jpg",.944)==OK)
+		await capture(label,NORMAL)
+		if label not in ["English","Skyline48","Night48","Skyline67","Night67"]:
+			view.order("lang")
+			await capture(label+"Wide",WIDE)
+			view.order("lang")
+			get_window().size=NORMAL
+			await get_tree().process_frame
+			await get_tree().process_frame
 	print("FRAME ",label,"  ",view.page,"  ",view.overlays,"  ",view.hits.size())
+
+func sample_frames(label):
+	if headless: return
+	# Sample settled gameplay only. Exclude screen capture and window resizing.
+	for warmup in 15: await RenderingServer.frame_post_draw
+	var times=[]
+	var previous=Time.get_ticks_usec()
+	for frame in 90:
+		await RenderingServer.frame_post_draw
+		var now=Time.get_ticks_usec()
+		times.append((now-previous)/1000.)
+		previous=now
+	times.sort()
+	print("TIMING ",label," ",get_window().size," n=",times.size()," median_ms=",times[45]," p95_ms=",times[85])
+
+func check_tree():
+	var nodes=[]
+	for h in view.hits:
+		if h[1].begins_with("node"):
+			assert(view.tree_box.encloses(h[0]))
+			assert(not nodes.has(h[1]))
+			nodes.append(h[1])
+	assert(nodes.size()==3*view.tree_columns)
+	return nodes
+
+func inspect_atlas():
+	for i in 3: await press("less")
+	var nodes=check_tree()
+	assert(nodes.size()==24 and nodes.has("node23") and nodes.has("node0"))
+	await shot("AllAges")
+	for i in 4: await press("more")
+	assert(view.tree_columns==4)
+	var dx=view.tree_step()*1.1
+	var saved=view.game.snapshot().duplicate(true)
+	var point=view.tree_box.get_center()
+	var press_event=InputEventMouseButton.new()
+	press_event.button_index=MOUSE_BUTTON_LEFT
+	press_event.position=point
+	press_event.pressed=true
+	view._input(press_event)
+	var before=view.first_age()
+	var drag=InputEventMouseMotion.new()
+	drag.position=point-Vector2(dx,0.)
+	drag.relative=Vector2(-dx,0.)
+	view._input(drag)
+	press_event.pressed=false
+	press_event.position=drag.position
+	view._input(press_event)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(view.first_age()==before+1 and saved==view.game.snapshot())
+	check_tree()
+	await press("less")
+	await press("paths0")
+	print("PASS eight-age overview, zoom, drag, node bounds and unchanged orders")
 
 func press(key):
 	await get_tree().process_frame
@@ -22,7 +98,7 @@ func run(hud):
 	headless=DisplayServer.get_name()=="headless"
 	view.audio.enabled=false
 	view.audio.score.stop()
-	if not headless: get_window().size=Vector2i(1376,850)
+	if not headless: get_window().size=NORMAL
 	await shot("Title")
 	await press("new")
 	await press("people7")
@@ -32,6 +108,7 @@ func run(hud):
 	await ready_world()
 	var g=view.game
 	assert(g.saga and g.states[0].people==4 and g.states.size()==4)
+	await shot("Landing")
 	await press("found")
 	var id=view.selected
 	var c=g.cities[id]
@@ -71,10 +148,10 @@ func run(hud):
 			view.stage.zoom=5.7
 			view.stage.tilt=39.
 			await shot("Dawn")
+			await sample_frames("Early HUD")
 		if g.turn==32:
 			await press("paths0")
-			await press("more")
-			await press("less")
+			await inspect_atlas()
 			await press("east")
 			await shot("Knowledge")
 			await press("paths1")
@@ -104,10 +181,13 @@ func run(hud):
 			view.stage.tilt=39.
 			view.stage.look(c.p,true)
 			await shot("Metropolis"+str(g.turn))
+			if g.turn==67: await sample_frames("Late HUD")
 			view.landscape=true
 			await shot("Skyline"+str(g.turn))
 			view.order("dusk")
-			if not headless: await get_tree().create_timer(1.51).timeout
+			if not headless:
+				await get_tree().create_timer(1.51).timeout
+				assert(is_equal_approx(view.stage.land.sea_material.get_shader_parameter("dusk"),1.))
 			await shot("Night"+str(g.turn))
 			view.order("dusk")
 			view.landscape=false
@@ -121,5 +201,9 @@ func run(hud):
 		await press("continue")
 		assert(g.continued and g.results.size())
 		await press("turn")
+		await idle()
+		assert(g.turn>g.final_turn)
+		print("PASS continued to ",g.turn)
+	print("LAYOUT overflow count ",view.clipped_labels.size())
 	print("PASS real controls, overlays, dual trees, cohort, chamber, embassy, save roundtrip, result ",g.ending," turn ",g.final_turn)
 	get_tree().quit()
