@@ -12,6 +12,7 @@ var fields={}
 const Rural=preload("res://world/countryside.gd")
 var hamlets={}
 var placed=false
+var merchants
 var links={}
 var thickets={}
 var sailors={}
@@ -504,6 +505,11 @@ func sync():
 		if not permanent.has(rec[3]): rec[0].set_instance_transform(rec[1],rec[2])
 	pruned.clear()
 	terrain.reveal(game)
+	if game.windward:
+		if not merchants:
+			merchants=preload("res://world/merchant_fleet.gd").new()
+			merchants.install(self)
+		merchants.sync()
 	for id in party_nodes.keys():
 		if not game.units.has(id):
 			party_nodes[id].queue_free()
