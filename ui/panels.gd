@@ -10,15 +10,20 @@ func dialog(title,w,h,allow_close=true):
 	if allow_close: button(Rect2(pos.x+w-64,pos.y+26,38,38),"close","","close",false,true,tr2("关闭  Esc","Close  Esc"))
 	return pos+Vector2(40,116)
 
+var fast_picture=false
+
 func preferences():
 	var in_game=page=="play"
-	var p=dialog(tr2("游戏设置","Settings"),520,573 if in_game else 456)
+	var p=dialog(tr2("游戏设置","Settings"),520,631 if in_game else 514)
 	var rows=[["lang",tr2("语言    ·    简体中文","Language    ·    English")],["sound",tr2("音乐与音效    ·    ","Audio    ·    ")+(tr2("开启","On") if audio.enabled else tr2("关闭","Off"))],["screen",tr2("切换全屏","Toggle fullscreen")],["help",tr2("操作指南","Controls")]]
 	if in_game:
 		if game.saga: rows[3]=["guide",tr2("远航指南","Campaign guide")]
 		rows.append(["load",tr2("读取存档","Load game")])
 		rows.append(["leave",tr2("保存并返回主菜单","Save and return to menu")])
-	for i in rows.size(): button(Rect2(p.x,p.y+10+i*58,440,45),rows[i][0],rows[i][1])
+	rows.insert(3,["quality",tr2("画质    ·    ","Graphics    ·    ")+(tr2("流畅","Performance") if fast_picture else tr2("精细","High detail"))])
+	for i in rows.size():
+		var tip=tr2("切换画质。流畅模式降低三维渲染分辨率，界面保持清晰。","Switch detail. Performance scales the 3D scene and keeps the UI sharp.") if rows[i][0]=="quality" else ""
+		button(Rect2(p.x,p.y+10+i*58,440,45),rows[i][0],rows[i][1],"",false,true,tip)
 	center(p.x+220,p.y+rows.size()*58+42,444,"Godot Engine    ·    godotengine.org/license",14,MUTED)
 
 func study():

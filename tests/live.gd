@@ -37,6 +37,25 @@ func shot(label):
 			await get_tree().process_frame
 	print("FRAME ",label,"  ",view.page,"  ",view.overlays,"  ",view.hits.size())
 
+func compare_details(label):
+	var before=view.game.snapshot().duplicate(true)
+	var where=[view.stage.zoom,view.stage.yaw,view.stage.tilt,view.stage.target]
+	assert(not view.fast_picture)
+	await sample_frames(label+" HUD")
+	await press("prefs")
+	await press("quality")
+	assert(view.fast_picture and not view.stage.env.ssao_enabled)
+	if label=="Early": await shot("Graphics")
+	await press("close")
+	await shot(label+"Fast")
+	await sample_frames(label+" Performance")
+	await press("prefs")
+	await press("quality")
+	await press("close")
+	assert(not view.fast_picture and view.stage.env.ssao_enabled and where==[view.stage.zoom,view.stage.yaw,view.stage.tilt,view.stage.target])
+	assert(before==view.game.snapshot() and is_equal_approx(get_viewport().scaling_3d_scale,1.))
+	print("PASS ",label," graphics presets, restored framing, unchanged orders")
+
 func sample_frames(label):
 	if headless: return
 	# Sample settled gameplay only. Exclude screen capture and window resizing.
@@ -190,7 +209,7 @@ func run(hud):
 			view.stage.zoom=5.7
 			view.stage.tilt=39.
 			await shot("Dawn")
-			await sample_frames("Early HUD")
+			await compare_details("Early")
 		if g.turn==30 and 19 in c.built:
 			view.choose(id)
 			await press("production")
@@ -274,7 +293,7 @@ func run(hud):
 			view.stage.tilt=39.
 			view.stage.look(c.p,true)
 			await shot("Metropolis"+str(g.turn))
-			if g.turn==67: await sample_frames("Late HUD")
+			if g.turn==67: await compare_details("Late")
 			view.landscape=true
 			await shot("Skyline"+str(g.turn))
 			view.order("dusk")

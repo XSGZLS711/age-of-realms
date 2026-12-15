@@ -52,6 +52,17 @@ func build(sim,report=Callable()):
 	await models.populate(land,game,report)
 	look(game.a.starts[0],true)
 
+# Scale only the 3D render target. Canvas text, hex outlines and pointer
+# coordinates keep the same resolution, even in a resized Retina window.
+func set_performance(fast):
+	env.ssao_enabled=not fast
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL if fast else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur=.82 if fast else 1.12
+	var vp=get_viewport()
+	vp.msaa_3d=Viewport.MSAA_DISABLED if fast else Viewport.MSAA_4X
+	vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if fast else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.scaling_3d_scale=.82 if fast else 1.
+
 func look(i,immediate=false):
 	var p=game.a.pos[i]
 	target=Vector3(p.x,0,p.y)

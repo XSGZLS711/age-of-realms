@@ -146,6 +146,7 @@ func begin(path="",chapter=false):
 	get_parent().add_child(stage)
 	stage.visible=false
 	await stage.build(game,loading_status)
+	stage.set_performance(fast_picture)
 	loading_status(1.)
 	await get_tree().process_frame
 	stage.visible=true
@@ -474,6 +475,9 @@ func order(key):
 		"save":
 			if save_slot(manualsave): toast(tr2("已手动存档","Game saved"))
 		"sound": audio.toggle()
+		"quality":
+			fast_picture=not fast_picture
+			if stage: stage.set_performance(fast_picture)
 		"screen":
 			var w=get_window()
 			w.mode=Window.MODE_WINDOWED if w.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
